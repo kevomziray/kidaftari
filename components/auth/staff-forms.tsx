@@ -29,7 +29,7 @@ export function CreateStaffForm() {
         <input
           name="password"
           type="password"
-          minLength={10}
+          minLength={6}
           maxLength={72}
           autoComplete="new-password"
           required

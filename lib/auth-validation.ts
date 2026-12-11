@@ -35,9 +35,12 @@ export const identifierSchema = z
   });
 
 // bcrypt processes at most 72 UTF-8 bytes; never silently truncate a password.
+// Minimum length is deliberately low (6) so shop owners can pick a familiar
+// short password; bcrypt cost 12 and the shared sign-in throttle carry the
+// brute-force defence. Any characters are allowed, including symbols.
 export const passwordSchema = z
   .string()
-  .min(10, "Use at least 10 characters.")
+  .min(6, "Use at least 6 characters.")
   .max(72)
   .refine(
     (value) => new TextEncoder().encode(value).length <= 72,

@@ -104,9 +104,9 @@ export function RegisterForm() {
           name="password"
           type="password"
           autoComplete="new-password"
-          minLength={10}
+          minLength={6}
           maxLength={72}
-          placeholder="At least 10 characters"
+          placeholder="At least 6 characters"
           required
         />
         <FieldError state={state} name="password" />

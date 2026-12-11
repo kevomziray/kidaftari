@@ -147,6 +147,8 @@ describe("input and permission boundaries", () => {
     expect(identifierSchema.safeParse("not-an-email").success).toBe(false);
   });
   it("rejects short passwords and bcrypt byte truncation", () => {
+    expect(passwordSchema.safeParse("abc12").success).toBe(false);
+    expect(passwordSchema.safeParse("abc123").success).toBe(true);
     expect(passwordSchema.safeParse("short").success).toBe(false);
     expect(passwordSchema.safeParse("a".repeat(72)).success).toBe(true);
     expect(passwordSchema.safeParse("😀".repeat(19)).success).toBe(false);

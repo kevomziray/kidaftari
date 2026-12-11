@@ -12,7 +12,7 @@ Stage 3 uses application-managed accounts and revocable database sessions. Passw
 ## Registration and onboarding
 
 1. Open `/register`.
-2. Enter a full name, a Tanzanian phone number or email, a password of 10–72 bytes, a business name, and a business phone.
+2. Enter a full name, a Tanzanian phone number or email, a password of 6–72 bytes, a business name, and a business phone.
 3. Submit once. Confirm that the app opens onboarding and creates one business with one OWNER user.
 4. Complete the five steps: business name, business phone, location, language, and reminder preference.
 5. Refresh or sign out midway and sign back in. Confirm that setup resumes at the saved step.
