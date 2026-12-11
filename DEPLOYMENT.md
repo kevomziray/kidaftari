@@ -1,7 +1,7 @@
-# Deploying UZAUZA to https://uzauza.avast.co.tz
+﻿# Deploying UZAUZA to https://uzauza.avast.co.tz
 
 The app is a Next.js 15 server application with a PostgreSQL database (Supabase) and a background
-worker triggered over HTTP. It needs a long-running Node process — static hosting or plain PHP
+worker triggered over HTTP. It needs a long-running Node process â€” static hosting or plain PHP
 hosting will not run it.
 
 ## Current production: Vercel
@@ -28,14 +28,16 @@ Value: 0135de43f7d981dd.vercel-dns-017.com
 the old shared host and shows 403.
 
 **Deploy:** `vercel deploy --prod --yes` from the project root, or connect the GitHub repository in
-the Vercel dashboard (Settings → Git) so every push to `main` deploys.
+the Vercel dashboard (Settings â†’ Git) so every push to `main` deploys.
 
-**Cron:** Vercel's Hobby plan only permits daily cron runs. Point a free scheduler such as
-cron-job.org at `POST https://uzauza.avast.co.tz/api/cron` every five minutes with
-`Authorization: Bearer <CRON_SECRET>`, or upgrade the project before adding a `vercel.json` cron.
+**Cron:** `vercel.json` registers `/api/cron` daily at 05:00 on the free plan. For five-minute runs,
+either point cron-job.org at `POST https://uzauza.avast.co.tz/api/cron` with
+`Authorization: Bearer <CRON_SECRET>`, or upgrade the project and change the schedule to `*/5 * * * *`.
 
-**SMS callback:** set the NextSMS webhook to `https://uzauza.avast.co.tz/api/sms/callback` with the
-same verify token as `NEXTSMS_CALLBACK_TOKEN`.
+**SMS delivery state:** the worker reads `GET /api/v2/logs` on every run and reconciles any
+message still marked `SENT`, so no webhook is required. Setting the NextSMS webhook to
+`https://uzauza.avast.co.tz/api/sms/callback` remains optional; it gives instant updates instead of
+waiting for the next run. If you enable it, use the same token as `NEXTSMS_CALLBACK_TOKEN`.
 
 The sections below describe a self-hosted server, which remains an option instead of Vercel.
 
@@ -48,7 +50,7 @@ The sections below describe a self-hosted server, which remains an option instea
 
 ## 2. Production environment
 
-Create `.env` on the server — never commit it:
+Create `.env` on the server â€” never commit it:
 
 ```env
 DATABASE_URL="postgresql://postgres.<ref>:<password>@aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require"
@@ -123,7 +125,7 @@ server {
 }
 ```
 
-Session cookies are marked `Secure` when `NODE_ENV=production`, so HTTPS is mandatory — without it,
+Session cookies are marked `Secure` when `NODE_ENV=production`, so HTTPS is mandatory â€” without it,
 sign-in will appear to succeed and then bounce back to `/login`.
 
 ## 5. Scheduler
@@ -135,12 +137,12 @@ Queued reminders and SMS only move when something calls the worker. Run it every
   https://uzauza.avast.co.tz/api/cron >/dev/null
 ```
 
-The endpoint returns `{"ok":true,"queued":…,"sent":…,"failed":…}` and refuses to run without the
+The endpoint returns `{"ok":true,"queued":â€¦,"sent":â€¦,"failed":â€¦}` and refuses to run without the
 secret.
 
 ## 6. NextSMS delivery callbacks
 
-In the NextSMS dashboard: **Customer Profile → Customization → Webhooks**.
+In the NextSMS dashboard: **Customer Profile â†’ Customization â†’ Webhooks**.
 
 - Delivery Callback URL: `https://uzauza.avast.co.tz/api/sms/callback`
 - Verify Token: the same value as `NEXTSMS_CALLBACK_TOKEN`
@@ -170,3 +172,4 @@ data loss.
 - [ ] Cron calls `/api/cron` and returns `ok`
 - [ ] NextSMS webhook configured; a test send reaches `DELIVERED`
 - [ ] `SMS_PROVIDER=console` if you are not ready to spend money on sends yet
+
