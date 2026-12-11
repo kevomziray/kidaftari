@@ -5,10 +5,14 @@ import { Prisma } from "@prisma/client";
 const mocks = vi.hoisted(() => {
   const model = () => ({
     create: vi.fn(),
+    createMany: vi.fn(),
     findFirst: vi.fn(),
     findMany: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn(),
+    upsert: vi.fn(),
+    count: vi.fn(),
+    aggregate: vi.fn(),
   });
   const db = {
     business: model(),
@@ -17,7 +21,11 @@ const mocks = vi.hoisted(() => {
     auditLog: model(),
     customer: model(),
     creditTransaction: model(),
+    creditLineItem: model(),
+    product: model(),
     payment: model(),
+    reminder: model(),
+    smsMessage: model(),
     $transaction: vi.fn(),
     $queryRaw: vi.fn(),
     $executeRaw: vi.fn(),
@@ -58,6 +66,7 @@ import { getSession, destroySession, setSessionCookie } from "@/lib/auth";
 import { getCurrentActor, requireActor, requirePermission, tenantWhere } from "@/lib/tenant";
 import { newSession, hashToken, SESSION_COOKIE } from "@/lib/session-token";
 import { identifierSchema, passwordSchema, registerSchema } from "@/lib/auth-validation";
+import { creditLinesSchema } from "@/lib/validation";
 import { can } from "@/lib/permissions";
 import { assertSameOrigin } from "@/lib/csrf";
 import { saveOnboardingStepAction } from "@/app/actions/onboarding";
@@ -119,6 +128,16 @@ beforeEach(() => {
   mocks.db.userSession.updateMany.mockResolvedValue({ count: 1 });
   mocks.db.business.updateMany.mockResolvedValue({ count: 1 });
   mocks.db.user.updateMany.mockResolvedValue({ count: 1 });
+  mocks.db.creditTransaction.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
+  mocks.db.payment.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
+  mocks.db.product.count.mockResolvedValue(0);
+  mocks.db.creditLineItem.createMany.mockResolvedValue({ count: 0 });
+  mocks.db.creditTransaction.create.mockResolvedValue({
+    id: "50000000-0000-4000-8000-000000000001",
+    customerId: otherId,
+    transactionNumber: "CR-TEST",
+    amount: 0,
+  });
   mocks.db.business.create.mockResolvedValue({ id: businessId });
   mocks.db.user.create.mockResolvedValue({ id: userId, role: "OWNER" });
   mocks.db.user.findFirst.mockResolvedValue(profile());
@@ -580,5 +599,125 @@ describe("stage 4 customer mutations", () => {
     });
     expect(mocks.db.creditTransaction.updateMany).not.toHaveBeenCalled();
     expect(mocks.db.payment.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("stage 6 itemised credit", () => {
+  const productA = "40000000-0000-4000-8000-000000000001";
+  const productB = "40000000-0000-4000-8000-000000000002";
+  const creditFields = {
+    customerId: otherId,
+    amountTzs: "",
+    dueDate: "",
+    description: "",
+  };
+
+  function activeCustomer(overrides: Record<string, unknown> = {}) {
+    return {
+      id: otherId,
+      businessId,
+      fullName: "Neema Juma",
+      phone: "+255712345678",
+      normalizedPhone: "+255712345678",
+      active: true,
+      creditLimit: null,
+      reminderEnabled: false,
+      preferredLanguage: "EN",
+      ...overrides,
+    };
+  }
+
+  it("derives the credit amount from its lines and snapshots each price", async () => {
+    signedIn("STAFF");
+    mocks.db.customer.findFirst.mockResolvedValue(activeCustomer());
+    mocks.db.creditTransaction.findFirst.mockResolvedValue(null);
+    mocks.db.product.count.mockResolvedValue(1);
+
+    const items = JSON.stringify([
+      { productId: productA, name: "Sugar", quantity: "2", unitPriceTzs: "2000" },
+      { productId: null, name: "Delivery", quantity: "1", unitPriceTzs: "5000" },
+    ]);
+
+    await expect(recordCreditAction({}, form({ ...creditFields, items }))).rejects.toThrow(
+      "REDIRECT:/customers/" + otherId + "?credit=recorded",
+    );
+
+    const creditData = mocks.db.creditTransaction.create.mock.calls[0][0].data;
+    expect(creditData.amount).toBe(9000);
+    expect(creditData.description).toBe("2 × Sugar, 1 × Delivery");
+
+    const lines = mocks.db.creditLineItem.createMany.mock.calls[0][0].data;
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatchObject({
+      businessId,
+      productId: productA,
+      nameSnapshot: "Sugar",
+      quantity: 2,
+      unitPriceTzs: 2000,
+      lineTotalTzs: 4000,
+      position: 0,
+    });
+    expect(lines[1]).toMatchObject({
+      productId: null,
+      nameSnapshot: "Delivery",
+      lineTotalTzs: 5000,
+      position: 1,
+    });
+  });
+
+  it("refuses items that belong to another business", async () => {
+    signedIn("STAFF");
+    mocks.db.customer.findFirst.mockResolvedValue(activeCustomer());
+    mocks.db.creditTransaction.findFirst.mockResolvedValue(null);
+    mocks.db.product.count.mockResolvedValue(0);
+    const items = JSON.stringify([
+      { productId: productB, name: "Sugar", quantity: "1", unitPriceTzs: "2000" },
+    ]);
+    const state = await recordCreditAction({}, form({ ...creditFields, items }));
+    expect(state.message).toContain("no longer available");
+    expect(mocks.db.creditTransaction.create).not.toHaveBeenCalled();
+  });
+
+  it("applies the credit limit to the itemised total", async () => {
+    signedIn("STAFF");
+    mocks.db.customer.findFirst.mockResolvedValue(activeCustomer({ creditLimit: 5000 }));
+    mocks.db.creditTransaction.findFirst.mockResolvedValue(null);
+    mocks.db.product.count.mockResolvedValue(1);
+    const items = JSON.stringify([
+      { productId: productA, name: "Sugar", quantity: "3", unitPriceTzs: "2000" },
+    ]);
+    const state = await recordCreditAction({}, form({ ...creditFields, items }));
+    expect(state.message).toContain("credit limit");
+    expect(mocks.db.creditTransaction.create).not.toHaveBeenCalled();
+  });
+
+  it("still accepts a single amount when no items are supplied", async () => {
+    signedIn("STAFF");
+    mocks.db.customer.findFirst.mockResolvedValue(activeCustomer());
+    mocks.db.creditTransaction.findFirst.mockResolvedValue(null);
+    await expect(
+      recordCreditAction({}, form({ ...creditFields, amountTzs: "7500" })),
+    ).rejects.toThrow("REDIRECT:/customers/" + otherId + "?credit=recorded");
+    expect(mocks.db.creditTransaction.create.mock.calls[0][0].data).toMatchObject({ amount: 7500 });
+    expect(mocks.db.creditLineItem.createMany).not.toHaveBeenCalled();
+  });
+
+  it("validates item rows strictly", () => {
+    expect(creditLinesSchema.safeParse([]).success).toBe(false);
+    expect(
+      creditLinesSchema.safeParse([
+        { productId: null, name: "Sugar", quantity: "0", unitPriceTzs: "2000" },
+      ]).success,
+    ).toBe(false);
+    expect(
+      creditLinesSchema.safeParse([
+        { productId: null, name: "", quantity: "1", unitPriceTzs: "2000" },
+      ]).success,
+    ).toBe(false);
+    expect(
+      creditLinesSchema.safeParse([
+        { productId: null, name: "Sugar", quantity: "2", unitPriceTzs: "2000" },
+      ]).success,
+    ).toBe(true);
   });
 });

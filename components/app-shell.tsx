@@ -42,6 +42,10 @@ export function AppShell({
           ))}
           {role === "OWNER" ? (
             <>
+              <Link href="/products">
+                <span>▦</span>
+                {t(locale, "items")}
+              </Link>
               <Link href="/reports">
                 <span>▥</span>Reports
               </Link>

@@ -7,6 +7,7 @@ export type Permission =
   | "record_credit"
   | "record_payment"
   | "view_transactions"
+  | "manage_products"
   | "send_reminders"
   | "configure_reminders"
   | "configure_sms"
@@ -28,6 +29,7 @@ const staffPermissions: readonly Permission[] = [
 const ownerPermissions: readonly Permission[] = [
   ...staffPermissions,
   "manage_customers",
+  "manage_products",
   "send_reminders",
   "configure_reminders",
   "configure_sms",

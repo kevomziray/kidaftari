@@ -8,12 +8,33 @@ import { formatTzs } from "@/lib/formatters";
 import type { ActionState } from "@/lib/validation";
 
 type CustomerOption = { id: string; fullName: string; balanceTzs: number };
+type ProductOption = { id: string; name: string; unit: string | null; unitPrice: number };
 const initialState: ActionState = {};
+
+function newKey() {
+  return globalThis.crypto?.randomUUID?.() ?? `row-${Date.now()}-${Math.random()}`;
+}
 
 function useSubmissionId() {
   const [id, setId] = useState("");
   useEffect(() => setId(globalThis.crypto?.randomUUID?.() ?? ""), []);
   return id;
+}
+
+type LineRow = {
+  key: string;
+  productId: string;
+  name: string;
+  quantity: string;
+  unitPrice: string;
+};
+
+function emptyRow(): LineRow {
+  return { key: newKey(), productId: "", name: "", quantity: "1", unitPrice: "" };
+}
+
+function lineTotal(row: LineRow) {
+  return (Number(row.quantity) || 0) * (Number(row.unitPrice) || 0);
 }
 
 function CustomerSelect({
@@ -48,24 +69,166 @@ function CustomerSelect({
   );
 }
 
+function ItemRows({
+  products,
+  rows,
+  setRows,
+}: {
+  products: ProductOption[];
+  rows: LineRow[];
+  setRows: (rows: LineRow[]) => void;
+}) {
+  const byId = useMemo(() => new Map(products.map((item) => [item.id, item])), [products]);
+
+  function update(key: string, patch: Partial<LineRow>) {
+    setRows(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  }
+
+  function chooseProduct(key: string, productId: string) {
+    if (!productId) {
+      update(key, { productId: "", name: "", unitPrice: "" });
+      return;
+    }
+    const product = byId.get(productId);
+    update(key, {
+      productId,
+      name: product?.name ?? "",
+      unitPrice: product ? String(product.unitPrice) : "",
+    });
+  }
+
+  return (
+    <div className="line-items">
+      <div className="line-item line-item-head" aria-hidden="true">
+        <span>Item</span>
+        <span>Qty</span>
+        <span>Unit price</span>
+        <span className="line-item-total">Total</span>
+        <span />
+      </div>
+      {rows.map((row) => {
+        const custom = !row.productId;
+        return (
+          <div className="line-item" key={row.key}>
+            <div className="line-item-item">
+              <select
+                value={row.productId}
+                onChange={(event) => chooseProduct(row.key, event.target.value)}
+                aria-label="Item"
+              >
+                <option value="">Custom item…</option>
+                {products.map((product) => (
+                  <option value={product.id} key={product.id}>
+                    {product.name}
+                    {product.unit ? ` (${product.unit})` : ""}
+                  </option>
+                ))}
+              </select>
+              {custom ? (
+                <input
+                  value={row.name}
+                  onChange={(event) => update(row.key, { name: event.target.value })}
+                  placeholder="Item name"
+                  aria-label="Custom item name"
+                  maxLength={120}
+                />
+              ) : null}
+            </div>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              inputMode="numeric"
+              value={row.quantity}
+              onChange={(event) => update(row.key, { quantity: event.target.value })}
+              aria-label="Quantity"
+            />
+            <input
+              type="number"
+              min="1"
+              step="1"
+              inputMode="numeric"
+              value={row.unitPrice}
+              onChange={(event) => update(row.key, { unitPrice: event.target.value })}
+              placeholder="0"
+              aria-label="Unit price"
+            />
+            <span className="line-item-total">{formatTzs(lineTotal(row))}</span>
+            <button
+              type="button"
+              className="line-item-remove"
+              onClick={() =>
+                setRows(
+                  rows.length > 1 ? rows.filter((item) => item.key !== row.key) : [emptyRow()],
+                )
+              }
+              aria-label="Remove item"
+            >
+              ×
+            </button>
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        className="btn-secondary line-add"
+        onClick={() => setRows([...rows, emptyRow()])}
+      >
+        + Add item
+      </button>
+    </div>
+  );
+}
+
 export function CreditForm({
   customers,
   initialCustomerId,
   defaultDueDate,
+  products,
+  recentProductIds,
 }: {
   customers: CustomerOption[];
   initialCustomerId: string;
   defaultDueDate: string;
+  products: ProductOption[];
+  recentProductIds: string[];
 }) {
   const [state, formAction] = useActionState(recordCreditAction, initialState);
   const [customerId, setCustomerId] = useState(initialCustomerId);
   const [amount, setAmount] = useState("");
+  const [rows, setRows] = useState<LineRow[]>([emptyRow()]);
   const id = useSubmissionId();
+  const itemised = products.length > 0;
+
+  const orderedProducts = useMemo(() => {
+    const rank = new Map(recentProductIds.map((productId, index) => [productId, index]));
+    return [...products].sort((left, right) => {
+      const leftRank = rank.get(left.id) ?? Number.MAX_SAFE_INTEGER;
+      const rightRank = rank.get(right.id) ?? Number.MAX_SAFE_INTEGER;
+      if (leftRank !== rightRank) return leftRank - rightRank;
+      return left.name.localeCompare(right.name);
+    });
+  }, [products, recentProductIds]);
+
   const selected = useMemo(
     () => customers.find((customer) => customer.id === customerId),
     [customers, customerId],
   );
-  const newBalance = (selected?.balanceTzs ?? 0) + (Number(amount) || 0);
+
+  const total = itemised ? rows.reduce((sum, row) => sum + lineTotal(row), 0) : Number(amount) || 0;
+  const newBalance = (selected?.balanceTzs ?? 0) + total;
+
+  const payload = JSON.stringify(
+    rows
+      .filter((row) => row.name.trim() && lineTotal(row) > 0)
+      .map((row) => ({
+        productId: row.productId || null,
+        name: row.name.trim(),
+        quantity: Number(row.quantity) || 0,
+        unitPriceTzs: Number(row.unitPrice) || 0,
+      })),
+  );
+
   return (
     <form action={formAction} className="form-card">
       <ActionMessage state={state} />
@@ -75,45 +238,51 @@ export function CreditForm({
         setCustomerId={setCustomerId}
         state={state}
       />
+      {itemised ? (
+        <>
+          <ItemRows products={orderedProducts} rows={rows} setRows={setRows} />
+          <input type="hidden" name="items" value={payload} />
+        </>
+      ) : (
+        <div className="form-grid">
+          <label className="field">
+            <span>Credit amount (TZS) *</span>
+            <input
+              name="amountTzs"
+              type="number"
+              min="1"
+              step="1"
+              inputMode="numeric"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              placeholder="e.g. 25000"
+              required
+            />
+            <FieldError state={state} name="amountTzs" />
+          </label>
+        </div>
+      )}
       <div className="form-grid">
-        <label className="field">
-          <span>Credit amount (TZS) *</span>
-          <input
-            name="amountTzs"
-            type="number"
-            min="1"
-            step="1"
-            inputMode="numeric"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            placeholder="e.g. 25000"
-            required
-          />
-          <FieldError state={state} name="amountTzs" />
-        </label>
         <label className="field">
           <span>Due date *</span>
           <input name="dueDate" type="date" defaultValue={defaultDueDate} required />
           <FieldError state={state} name="dueDate" />
         </label>
+        <label className="field">
+          <span>Note</span>
+          <input name="description" maxLength={1000} placeholder="Optional note" />
+          <FieldError state={state} name="description" />
+        </label>
       </div>
       <div className="balance-preview">
-        <span>Customer&apos;s new balance</span>
-        <strong>{formatTzs(newBalance)}</strong>
+        <span>Credit total: {formatTzs(total)}</span>
+        <strong>New balance: {formatTzs(newBalance)}</strong>
       </div>
-      <label className="field">
-        <span>What did they take?</span>
-        <textarea
-          name="description"
-          maxLength={1000}
-          placeholder="e.g. 2 bags of rice (optional)"
-        />
-        <FieldError state={state} name="description" />
-      </label>
       <input type="hidden" name="submissionId" value={id} />
       <p className="notice">
-        KIDAFTARI will schedule a reminder for this credit. You can correct an error later by
-        reversing it; it is never deleted.
+        {itemised
+          ? "Prices are saved with the credit, so changing an item later never rewrites this record."
+          : "Add catalogue items on the Items page to record credit by item instead of a single amount."}
       </p>
       <div className="form-actions">
         <FormSubmitButton pendingLabel="Recording credit…">Record credit</FormSubmitButton>

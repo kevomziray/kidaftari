@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { addDays, todayInTanzania } from "@/lib/dates";
 import { dateInputValue } from "@/lib/formatters";
 import { getCustomerList } from "@/lib/customer-data";
+import { getProductOptions, getRecentProductIds } from "@/lib/products";
 import { requireActor } from "@/lib/tenant";
 
 export default async function NewCreditPage({
@@ -13,7 +14,11 @@ export default async function NewCreditPage({
   searchParams: Promise<{ customerId?: string }>;
 }) {
   const actor = await requireActor();
-  const customers = await getCustomerList(actor.business.id);
+  const [customers, products, recentProductIds] = await Promise.all([
+    getCustomerList(actor.business.id),
+    getProductOptions(actor.business.id),
+    getRecentProductIds(actor.business.id),
+  ]);
   const desiredId = (await searchParams).customerId;
   const initialCustomerId = customers.some((customer) => customer.id === desiredId)
     ? desiredId!
@@ -36,6 +41,8 @@ export default async function NewCreditPage({
             fullName,
             balanceTzs,
           }))}
+          products={products}
+          recentProductIds={recentProductIds}
           initialCustomerId={initialCustomerId}
           defaultDueDate={dateInputValue(
             addDays(todayInTanzania(), actor.business.defaultCreditDueDays),

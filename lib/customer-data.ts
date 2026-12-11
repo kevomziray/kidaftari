@@ -15,6 +15,13 @@ type CreditRow = {
   description?: string | null;
   reversalReason?: string | null;
   createdBy?: { name: string } | null;
+  lineItems?: {
+    id: string;
+    nameSnapshot: string;
+    quantity: number;
+    unitPriceTzs: number;
+    lineTotalTzs: number;
+  }[];
 };
 
 type PaymentRow = {
@@ -45,6 +52,13 @@ export type CustomerHistoryEntry = {
   createdBy: { name: string } | null;
   balanceTzs: number;
   reversal: { id: string } | null;
+  items: {
+    id: string;
+    name: string;
+    quantity: number;
+    unitPriceTzs: number;
+    lineTotalTzs: number;
+  }[];
 };
 
 export function buildCustomerFinancials(credits: CreditRow[], payments: PaymentRow[]) {
@@ -104,6 +118,13 @@ export function buildCustomerFinancials(credits: CreditRow[], payments: PaymentR
       reversalReason: credit.reversalReason ?? null,
       createdAt: credit.createdAt,
       createdBy: credit.createdBy ?? null,
+      items: (credit.lineItems ?? []).map((item) => ({
+        id: item.id,
+        name: item.nameSnapshot,
+        quantity: item.quantity,
+        unitPriceTzs: item.unitPriceTzs,
+        lineTotalTzs: item.lineTotalTzs,
+      })),
     })),
     ...payments.map((payment) => ({
       id: payment.id,
@@ -118,6 +139,7 @@ export function buildCustomerFinancials(credits: CreditRow[], payments: PaymentR
       reversalReason: payment.reversalReason ?? null,
       createdAt: payment.createdAt,
       createdBy: payment.createdBy ?? null,
+      items: [],
     })),
   ].sort(
     (left, right) =>
@@ -243,7 +265,10 @@ export async function getCustomerDetail(businessId: string, customerId: string) 
     where: { id: customerId, businessId },
     include: {
       creditTransactions: {
-        include: { createdBy: { select: { name: true } } },
+        include: {
+          createdBy: { select: { name: true } },
+          lineItems: { orderBy: { position: "asc" } },
+        },
         orderBy: [{ transactionDate: "desc" }, { createdAt: "desc" }],
       },
       payments: {

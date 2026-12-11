@@ -32,9 +32,43 @@ export const customerSchema = z.object({
 
 export const creditSchema = z.object({
   customerId: z.string().uuid("Choose a customer."),
-  amountTzs: money,
+  amountTzs: z.preprocess(
+    (value) => (value === "" || value === null || value === undefined ? undefined : value),
+    money.optional(),
+  ),
   dueDate: dateText.optional().or(z.literal("")),
   description: optionalText(1000),
+  items: z.string().optional(),
+});
+
+/** One row of an itemised credit. Prices are whole TZS, quantity a whole unit count. */
+export const creditLineSchema = z.object({
+  productId: z.preprocess(
+    (value) => (value === "" || value === null || value === undefined ? null : value),
+    z.string().uuid().nullable(),
+  ),
+  name: requiredText("Item name", 120),
+  quantity: z.coerce
+    .number()
+    .int("Use whole units.")
+    .min(1, "Quantity must be at least 1.")
+    .max(9999),
+  unitPriceTzs: money,
+});
+
+export const creditLinesSchema = z
+  .array(creditLineSchema)
+  .min(1, "Add at least one item.")
+  .max(20, "A credit can hold at most 20 items.");
+
+export const productSchema = z.object({
+  name: requiredText("Item name", 120),
+  unit: optionalText(20),
+  unitPrice: z.coerce
+    .number("Enter a price.")
+    .int("Prices must be whole TZS.")
+    .positive("Price must be greater than zero.")
+    .max(MAX_TZS_AMOUNT, "Price is too large."),
 });
 
 export const paymentSchema = z.object({

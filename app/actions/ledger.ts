@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { writeAuditLog } from "@/lib/audit";
+import { MAX_TZS_AMOUNT } from "@/lib/constants";
 import { assertSameOrigin } from "@/lib/csrf";
 import { addDays, dateFromInput, todayInTanzania } from "@/lib/dates";
 import { assertPermission } from "@/lib/permissions";
@@ -17,6 +18,7 @@ import {
   type CustomerTransactionHistoryItem,
 } from "@/server/finance";
 import {
+  creditLinesSchema,
   creditSchema,
   invalidState,
   manualReminderSchema,
@@ -42,17 +44,60 @@ function actionError(error: unknown): ActionState {
   };
 }
 
+type ParsedCreditLine = {
+  productId: string | null;
+  name: string;
+  quantity: number;
+  unitPriceTzs: number;
+};
+
+function parseCreditLines(raw: string | undefined) {
+  if (!raw) return { ok: true as const, lines: [] as ParsedCreditLine[] };
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return {
+      ok: false as const,
+      state: { message: "We could not read the item list. Refresh the page and try again." },
+    };
+  }
+  const parsed = creditLinesSchema.safeParse(json);
+  if (!parsed.success) return { ok: false as const, state: invalidState(parsed.error) };
+  return { ok: true as const, lines: parsed.data as ParsedCreditLine[] };
+}
+
+function itemSummary(lines: ParsedCreditLine[]) {
+  return lines
+    .map((line) => `${line.quantity} × ${line.name}`)
+    .join(", ")
+    .slice(0, 1000);
+}
+
 export async function recordCreditAction(_: ActionState, formData: FormData): Promise<ActionState> {
   await assertSameOrigin();
   const actor = await requireActor();
   assertPermission(actor.membership.role, "record_credit");
   const parsed = creditSchema.safeParse({
     customerId: formData.get("customerId"),
-    amountTzs: formData.get("amountTzs"),
-    dueDate: formData.get("dueDate"),
-    description: formData.get("description"),
+    amountTzs: formData.get("amountTzs") ?? "",
+    dueDate: formData.get("dueDate") ?? "",
+    description: formData.get("description") ?? "",
+    items: formData.get("items") ?? undefined,
   });
   if (!parsed.success) return invalidState(parsed.error);
+
+  const itemised = parseCreditLines(parsed.data.items);
+  if (!itemised.ok) return itemised.state;
+  const lines = itemised.lines;
+  const totalTzs = lines.length
+    ? lines.reduce((sum, line) => sum + line.unitPriceTzs * line.quantity, 0)
+    : (parsed.data.amountTzs ?? 0);
+  if (totalTzs <= 0) return { message: "Add at least one item, or enter an amount." };
+  if (totalTzs > MAX_TZS_AMOUNT) return { message: "This credit is too large to record." };
+  const productIds = [
+    ...new Set(lines.flatMap((line) => (line.productId ? [line.productId] : []))),
+  ];
 
   const dueDate = parsed.data.dueDate
     ? dateFromInput(parsed.data.dueDate)
@@ -72,6 +117,15 @@ export async function recordCreditAction(_: ActionState, formData: FormData): Pr
       });
       if (existing) return { transaction: existing, created: false };
 
+      if (productIds.length) {
+        const owned = await tx.product.count({
+          where: { businessId: actor.business.id, id: { in: productIds } },
+        });
+        if (owned !== productIds.length) {
+          throw new Error("One of the items is no longer available. Refresh and try again.");
+        }
+      }
+
       if (customer.creditLimit !== null) {
         const currentBalance = await getCustomerBalanceForBusiness(
           actor.business.id,
@@ -79,7 +133,7 @@ export async function recordCreditAction(_: ActionState, formData: FormData): Pr
           tx,
         );
         if (currentBalance === null) throw new Error("Customer was not found.");
-        if (currentBalance + parsed.data.amountTzs > customer.creditLimit) {
+        if (currentBalance + totalTzs > customer.creditLimit) {
           throw new Error(
             `This credit would exceed the customer's credit limit of TZS ${customer.creditLimit.toLocaleString("en-TZ")}.`,
           );
@@ -91,13 +145,27 @@ export async function recordCreditAction(_: ActionState, formData: FormData): Pr
           businessId: actor.business.id,
           customerId: customer.id,
           transactionNumber: documentNumber("CR"),
-          amount: parsed.data.amountTzs,
+          amount: totalTzs,
           dueDate,
-          description: parsed.data.description || null,
+          description: parsed.data.description || (lines.length ? itemSummary(lines) : null),
           createdById: actor.user.id,
           idempotencyKey,
         },
       });
+      if (lines.length) {
+        await tx.creditLineItem.createMany({
+          data: lines.map((line, index) => ({
+            businessId: actor.business.id,
+            creditId: transaction.id,
+            productId: line.productId,
+            nameSnapshot: line.name,
+            unitPriceTzs: line.unitPriceTzs,
+            quantity: line.quantity,
+            lineTotalTzs: line.unitPriceTzs * line.quantity,
+            position: index,
+          })),
+        });
+      }
       await scheduleCreditReminders(tx, {
         business: actor.business,
         customer,
@@ -118,6 +186,7 @@ export async function recordCreditAction(_: ActionState, formData: FormData): Pr
             transactionNumber: transaction.transactionNumber,
             amount: transaction.amount,
             dueDate: dueDate.toISOString(),
+            itemCount: lines.length,
           },
         },
         tx,

@@ -115,6 +115,8 @@ model Business {
   customers          Customer[]          @relation("BusinessCustomers")
   creditTransactions CreditTransaction[] @relation("BusinessCreditTransactions")
   payments           Payment[]           @relation("BusinessPayments")
+  products           Product[]           @relation("BusinessProducts")
+  creditLineItems    CreditLineItem[]    @relation("BusinessCreditLines")
   reminders          Reminder[]          @relation("BusinessReminders")
   smsMessages        SmsMessage[]        @relation("BusinessSmsMessages")
   auditLogs          AuditLog[]          @relation("BusinessAuditLogs")
@@ -284,6 +286,7 @@ model CreditTransaction {
   reversedBy   User?               @relation("CreditReversedBy", fields: [reversedById], references: [id], onDelete: SetNull)
   correctionOf CreditTransaction?  @relation("CreditCorrection", fields: [correctionOfId], references: [id], onDelete: Restrict)
   corrections  CreditTransaction[] @relation("CreditCorrection")
+  lineItems    CreditLineItem[]    @relation("CreditLineItems")
   reminders    Reminder[]          @relation("CreditReminders")
   smsMessages  SmsMessage[]        @relation("CreditSmsMessages")
 
@@ -430,6 +433,54 @@ model AuditLog {
   @@index([businessId, createdAt])
   @@index([businessId, entityType, entityId])
   @@index([userId, createdAt])
+}
+
+// -----------------------------------------------------------------------------
+// Stage 6 product catalogue and itemised credit
+// -----------------------------------------------------------------------------
+
+/// A reusable item a shop sells on credit. Prices can change over time; credit
+/// lines snapshot the price they were sold at, so editing a product never
+/// rewrites history. Products are deactivated, never deleted.
+model Product {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  name       String   @db.VarChar(120)
+  unit       String?  @db.VarChar(20)
+  unitPrice  Int
+  active     Boolean  @default(true) @map("isActive")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  business Business         @relation("BusinessProducts", fields: [businessId], references: [id], onDelete: Restrict)
+  lines    CreditLineItem[]
+
+  @@unique([businessId, name])
+  @@index([businessId, active])
+}
+
+/// One line of a credit sale. `nameSnapshot` and `unitPriceTzs` are frozen at
+/// the time of sale so an itemised statement stays truthful even after the
+/// catalogue changes. Rows are append-only: correct by reversing the credit.
+model CreditLineItem {
+  id           String   @id @default(uuid()) @db.Uuid
+  businessId   String   @db.Uuid
+  creditId     String   @db.Uuid
+  productId    String?  @db.Uuid
+  nameSnapshot String   @db.VarChar(120)
+  unitPriceTzs Int
+  quantity     Int      @default(1)
+  lineTotalTzs Int
+  position     Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  business Business          @relation("BusinessCreditLines", fields: [businessId], references: [id], onDelete: Restrict)
+  credit   CreditTransaction @relation("CreditLineItems", fields: [creditId], references: [id], onDelete: Restrict)
+  product  Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@unique([businessId, id])
+  @@index([businessId, creditId])
+  @@index([productId])
 }
 
 // -----------------------------------------------------------------------------

@@ -1861,3 +1861,128 @@ button:disabled {
     justify-content: space-between;
   }
 }
+
+/* Stage 6 itemised credit and product catalogue */
+.line-items {
+  display: grid;
+  gap: 10px;
+}
+.line-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 80px 120px 110px 36px;
+  gap: 8px;
+  align-items: center;
+}
+.line-item-head {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.line-item-item {
+  display: grid;
+  gap: 6px;
+}
+.line-item input,
+.line-item select {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+}
+.line-item-total {
+  text-align: right;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.line-item-remove {
+  min-height: 42px;
+  color: #b42318;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 9px;
+  font-size: 18px;
+  line-height: 1;
+}
+.line-add {
+  justify-self: start;
+}
+.line-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.product-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.product-list {
+  display: grid;
+  gap: 10px;
+}
+.product-row {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.product-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 90px 120px auto;
+  gap: 8px;
+  align-items: center;
+}
+.product-form input {
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+}
+.product-form .btn-secondary {
+  min-height: 40px;
+  padding: 7px 12px;
+}
+.product-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.product-create {
+  display: grid;
+  gap: 14px;
+}
+.product-restore {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+@media (max-width: 950px) {
+  .product-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .line-item {
+    grid-template-columns: 1fr 1fr;
+  }
+  .line-item-head {
+    display: none;
+  }
+  .line-item-item {
+    grid-column: 1 / -1;
+  }
+  .product-form {
+    grid-template-columns: 1fr 1fr;
+  }
+}

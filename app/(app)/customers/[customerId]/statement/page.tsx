@@ -46,6 +46,16 @@ export default async function CustomerStatementPage({
                 {entry.dueDate ? ` · Due ${formatDate(entry.dueDate)}` : ""}
                 {entry.description ? ` · ${entry.description}` : ""}
               </p>
+              {entry.items.length ? (
+                <ul className="line-list">
+                  {entry.items.map((item) => (
+                    <li key={item.id}>
+                      {item.quantity} × {item.name} @ {formatTzs(item.unitPriceTzs)} ={" "}
+                      {formatTzs(item.lineTotalTzs)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
             <strong>
               {entry.type === "PAYMENT" ? "−" : "+"}
