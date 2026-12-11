@@ -4,6 +4,8 @@ const messages = {
   en: {
     dashboard: "Dashboard",
     customers: "Customers",
+    payments: "Payments",
+    credit: "Credit",
     more: "More",
     addCustomer: "Add customer",
     recordCredit: "Record credit",
@@ -14,6 +16,8 @@ const messages = {
   sw: {
     dashboard: "Dashibodi",
     customers: "Wateja",
+    payments: "Malipo",
+    credit: "Mkopo",
     more: "Zaidi",
     addCustomer: "Ongeza mteja",
     recordCredit: "Rekodi mkopo",

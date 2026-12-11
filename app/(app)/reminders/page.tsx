@@ -1,16 +1,143 @@
-import { requirePermission } from "@/lib/tenant";
+import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
-import { RoutePlaceholder } from "@/components/route-placeholder";
+import { Pagination } from "@/components/pagination";
+import { ReminderStatusBadge } from "@/components/financial-status-badge";
+import { formatDateTime, phoneForDisplay } from "@/lib/formatters";
+import {
+  getReminderList,
+  parsePage,
+  pickFilter,
+  REMINDER_STATUS_FILTERS,
+  reminderKindLabels,
+  type ReminderStatusFilter,
+} from "@/lib/ledger-data";
+import { requirePermission } from "@/lib/tenant";
 
-export default async function RemindersPage() {
-  await requirePermission("configure_reminders");
+const statusLabels: Record<ReminderStatusFilter, string> = {
+  all: "All",
+  pending: "Pending",
+  sent: "Sent",
+  failed: "Failed",
+  cancelled: "Cancelled",
+};
+
+function remindersHref(status: ReminderStatusFilter) {
+  return status === "all" ? "/reminders" : `/reminders?status=${status}`;
+}
+
+export default async function RemindersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string; page?: string }>;
+}) {
+  const actor = await requirePermission("configure_reminders");
+  const params = await searchParams;
+  const status = pickFilter(params.status, REMINDER_STATUS_FILTERS, "all");
+  const page = parsePage(params.page);
+  const reminders = await getReminderList(actor.business.id, { status, page });
+
   return (
     <>
-      <PageHeader title="Reminders" description="Helpful payment reminders, in one place." />
-      <RoutePlaceholder
-        title="Automatic reminders"
-        description="This Stage 1 route is ready for reminder scheduling and SMS delivery status."
+      <PageHeader
+        title="Reminders"
+        description="Scheduled and sent payment reminders for your customers."
+        actions={
+          <Link className="btn-secondary" href="/settings">
+            Reminder settings
+          </Link>
+        }
       />
+      <p className="notice">
+        Reminders are queued in the order they become due. SMS delivery is not yet connected in this
+        build — queued reminders stay visible here until the delivery worker is enabled.
+      </p>
+      <nav className="filter-pills" aria-label="Filter reminders" style={{ margin: "18px 0" }}>
+        {REMINDER_STATUS_FILTERS.map((value) => (
+          <Link
+            key={value}
+            className={status === value ? "filter-pill active" : "filter-pill"}
+            href={remindersHref(value)}
+          >
+            {statusLabels[value]}
+          </Link>
+        ))}
+      </nav>
+      {reminders.rows.length ? (
+        <>
+          <div className="table-wrap">
+            <table className="data-table ledger-table">
+              <thead>
+                <tr>
+                  <th>Scheduled</th>
+                  <th>Customer</th>
+                  <th>Kind</th>
+                  <th>Recipient</th>
+                  <th>Message</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {reminders.rows.map((reminder) => (
+                  <tr key={reminder.id}>
+                    <td>{formatDateTime(reminder.scheduledAt)}</td>
+                    <td>
+                      <Link
+                        className="table-primary-link"
+                        href={`/customers/${reminder.customer.id}`}
+                      >
+                        {reminder.customer.fullName}
+                      </Link>
+                      <span className="table-secondary">{reminder.customer.customerNumber}</span>
+                    </td>
+                    <td>{reminderKindLabels[reminder.kind]}</td>
+                    <td>
+                      {reminder.phoneNumber ? (
+                        phoneForDisplay(reminder.phoneNumber)
+                      ) : (
+                        <span className="table-subtle">No phone number</span>
+                      )}
+                    </td>
+                    <td>
+                      <span className="table-note">{reminder.message}</span>
+                    </td>
+                    <td>
+                      <ReminderStatusBadge status={reminder.status} />
+                      {reminder.failureReason ? (
+                        <span className="table-secondary">{reminder.failureReason}</span>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="report-note">
+            Showing {reminders.rows.length} of {reminders.total} reminders.
+          </p>
+          <Pagination
+            page={reminders.page}
+            pageCount={reminders.pageCount}
+            basePath="/reminders"
+            params={{ status: status === "all" ? undefined : status }}
+          />
+        </>
+      ) : (
+        <EmptyState
+          title={
+            status === "all"
+              ? "No reminders yet"
+              : `No ${statusLabels[status].toLowerCase()} reminders`
+          }
+          description={
+            status === "all"
+              ? "Reminders are scheduled automatically when you record credit with a due date."
+              : "Try another status filter."
+          }
+          actionHref={status === "all" ? "/credits/new" : "/reminders"}
+          actionLabel={status === "all" ? "Record credit" : "Show all reminders"}
+        />
+      )}
     </>
   );
 }

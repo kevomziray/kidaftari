@@ -228,6 +228,8 @@ export async function getCustomerList(
         phoneE164: customer.phone ?? customer.normalizedPhone,
         balanceTzs: financials.balanceTzs,
         status: financials.status,
+        oldestOutstanding: financials.oldestOutstanding,
+        nextDueDate: financials.nextDueDate,
         lastTransaction: latest
           ? { type: latest.type, amountTzs: latest.amountTzs, occurredAt: latest.occurredAt }
           : null,

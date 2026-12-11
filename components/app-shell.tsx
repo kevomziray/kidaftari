@@ -6,7 +6,11 @@ import type { Locale, UserRole } from "@prisma/client";
 const nav = [
   { href: "/dashboard", icon: "⌂", key: "dashboard" as const },
   { href: "/customers", icon: "♙", key: "customers" as const },
+  { href: "/payments", icon: "▤", key: "payments" as const },
+  { href: "/credit", icon: "◧", key: "credit" as const },
 ];
+
+const mobileNav = nav.slice(0, 3);
 
 export function AppShell({
   children,
@@ -84,7 +88,7 @@ export function AppShell({
         {children}
       </main>
       <nav className="mobile-nav" aria-label="Mobile navigation">
-        {nav.map((item) => (
+        {mobileNav.map((item) => (
           <Link key={item.href} href={item.href}>
             <span>{item.icon}</span>
             {t(locale, item.key)}

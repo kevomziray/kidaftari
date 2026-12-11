@@ -1,0 +1,3 @@
+# Normalise line endings so every checkout matches the repository (LF).
+# Without this, a Windows clone with core.autocrlf=true fails `pnpm format`.
+* text=auto eol=lf
