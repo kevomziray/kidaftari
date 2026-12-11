@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+﻿import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/sms-worker", () => ({ runReminderAndSmsWorker: vi.fn() }));
 
@@ -21,6 +21,9 @@ beforeEach(() => {
     cancelled: 1,
     sent: 2,
     failed: 0,
+    checked: 1,
+    updated: 1,
+    skipped: "",
     runId,
   });
 });
@@ -63,6 +66,9 @@ describe("scheduler endpoint", () => {
       cancelled: 1,
       sent: 2,
       failed: 0,
+      checked: 1,
+      updated: 1,
+      skipped: "",
       runId,
     });
     expect(runReminderAndSmsWorker).toHaveBeenCalledOnce();

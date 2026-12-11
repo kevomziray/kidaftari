@@ -1,6 +1,7 @@
-import { randomUUID } from "crypto";
+﻿import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getSmsProvider, reminderText } from "@/lib/sms";
+import { syncDeliveryReports } from "@/lib/sms-reports";
 import { getCustomerBalanceForBusiness } from "@/server/finance";
 
 const MAX_ATTEMPTS = 3;
@@ -180,5 +181,11 @@ export async function deliverQueuedSms(limit = 50) {
 export async function runReminderAndSmsWorker() {
   const reminderResult = await materializeDueReminders();
   const smsResult = await deliverQueuedSms();
-  return { ...reminderResult, ...smsResult, runId: randomUUID() };
+  // Delivery reports are polled after sending so a single run both sends and
+  // reflects the outcome of earlier messages. A failure here must not undo sends.
+  const deliveryResult = await syncDeliveryReports().catch((error) => {
+    console.error("Delivery report sync failed", error);
+    return { checked: 0, updated: 0, skipped: "error" as const };
+  });
+  return { ...reminderResult, ...smsResult, ...deliveryResult, runId: randomUUID() };
 }
