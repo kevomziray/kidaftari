@@ -45,6 +45,111 @@ class WebhookSmsProvider implements SmsProviderClient {
   }
 }
 
+/**
+ * Normalise a stored number to the `255XXXXXXXXX` form NextSMS requires. Our
+ * records hold `+255…`, but a local `07…` may still arrive from older data.
+ */
+export function toNextSmsMsisdn(value: string): string | null {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("255")) return digits;
+  if (digits.length === 10 && digits.startsWith("0")) return `255${digits.slice(1)}`;
+  if (digits.length === 9) return `255${digits}`;
+  return null;
+}
+
+type NextSmsMessage = {
+  to?: string;
+  messageId?: string | number;
+  status?: { groupName?: string; name?: string; description?: string };
+};
+
+type NextSmsResponse = { messages?: NextSmsMessage[] };
+
+/**
+ * NextSMS Messaging API v2.
+ *
+ * Two details from their documentation matter here:
+ * - `messageId` is a 64-bit integer, so it is quoted before JSON.parse; plain
+ *   JavaScript numbers would silently round it past 2^53.
+ * - A 200 response can still carry rejected recipients, so `status.groupName`
+ *   decides whether the message was actually accepted.
+ */
+class NextSmsProvider implements SmsProviderClient {
+  readonly name = "NEXTSMS" as const;
+
+  async send(input: SmsSendInput) {
+    const token = process.env.NEXTSMS_API_TOKEN?.trim();
+    if (!token) throw new Error("NEXTSMS_API_TOKEN is required when SMS_PROVIDER=nextsms.");
+    const base = (process.env.NEXTSMS_BASE_URL ?? "https://messaging-service.co.tz").replace(
+      /\/$/,
+      "",
+    );
+    const from = input.senderId ?? process.env.NEXTSMS_SENDER_ID ?? process.env.SMS_SENDER_ID;
+    if (!from) throw new Error("Set NEXTSMS_SENDER_ID to the Sender ID approved on your account.");
+    const to = toNextSmsMsisdn(input.to);
+    if (!to) throw new Error("Customer phone number is not a valid Tanzanian mobile number.");
+
+    const response = await fetch(`${base}/api/sms/v2/text/single`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: "application/json",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        text: input.body,
+        reference: input.clientReference.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 50) || undefined,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    const raw = await response.text();
+    if (!response.ok) {
+      throw new Error(`NextSMS rejected the request (HTTP ${response.status}): ${summarise(raw)}`);
+    }
+
+    let payload: NextSmsResponse;
+    try {
+      // Preserve the exact 64-bit identifier instead of rounding it through a double.
+      payload = JSON.parse(raw.replace(/"messageId"\s*:\s*(\d+)/g, '"messageId":"$1"'));
+    } catch {
+      throw new Error("NextSMS returned a response that could not be read.");
+    }
+
+    const message = payload.messages?.[0];
+    if (!message) throw new Error("NextSMS returned no message result.");
+
+    const group = message.status?.groupName ?? "";
+    if (group === "REJECTED" || group === "FAILED") {
+      throw new Error(
+        `NextSMS did not accept the message: ${message.status?.name ?? group}${
+          message.status?.description ? ` (${message.status.description})` : ""
+        }`,
+      );
+    }
+
+    const messageId = message.messageId;
+    return {
+      providerMessageId:
+        messageId === undefined || messageId === null
+          ? `nextsms-${randomUUID()}`
+          : String(messageId),
+    };
+  }
+}
+
+function summarise(raw: string) {
+  try {
+    const body = JSON.parse(raw) as { message?: string; errors?: Record<string, string[]> };
+    const fieldError = body.errors ? Object.values(body.errors).flat()[0] : undefined;
+    return body.message ?? fieldError ?? "no detail";
+  } catch {
+    return raw.slice(0, 200) || "no detail";
+  }
+}
+
 export function getSmsProvider(): SmsProviderClient {
   switch ((process.env.SMS_PROVIDER ?? "console").toLowerCase()) {
     case "console":
@@ -52,10 +157,10 @@ export function getSmsProvider(): SmsProviderClient {
       return new ConsoleSmsProvider();
     case "webhook":
       return new WebhookSmsProvider();
+    case "nextsms":
+      return new NextSmsProvider();
     default:
-      throw new Error(
-        "Unsupported SMS_PROVIDER. Use console or webhook until a provider adapter is added.",
-      );
+      throw new Error("Unsupported SMS_PROVIDER. Use console, webhook or nextsms.");
   }
 }
 

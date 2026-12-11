@@ -12,10 +12,13 @@ const environmentSchema = z.object({
     .refine((origins) => origins.every((origin) => z.string().url().safeParse(origin).success), {
       message: "APP_ORIGIN must contain one or more valid comma-separated URLs.",
     }),
-  SMS_PROVIDER: z.enum(["console", "webhook"]).default("console"),
+  SMS_PROVIDER: z.enum(["console", "webhook", "nextsms"]).default("console"),
   SMS_SENDER_ID: z.string().max(32).optional(),
   SMS_WEBHOOK_URL: z.string().url().optional().or(z.literal("")),
   SMS_WEBHOOK_TOKEN: z.string().optional(),
+  NEXTSMS_API_TOKEN: z.string().min(1).optional(),
+  NEXTSMS_SENDER_ID: z.string().max(32).optional(),
+  NEXTSMS_BASE_URL: z.string().url().optional(),
 });
 
 /**
@@ -32,5 +35,8 @@ export function getServerEnv() {
     SMS_SENDER_ID: process.env.SMS_SENDER_ID,
     SMS_WEBHOOK_URL: process.env.SMS_WEBHOOK_URL,
     SMS_WEBHOOK_TOKEN: process.env.SMS_WEBHOOK_TOKEN,
+    NEXTSMS_API_TOKEN: process.env.NEXTSMS_API_TOKEN,
+    NEXTSMS_SENDER_ID: process.env.NEXTSMS_SENDER_ID,
+    NEXTSMS_BASE_URL: process.env.NEXTSMS_BASE_URL,
   });
 }

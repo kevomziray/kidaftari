@@ -72,17 +72,20 @@ public/        Static assets
 
 ## Environment variables
 
-| Variable                | Required   | Purpose                                                           |
-| ----------------------- | ---------- | ----------------------------------------------------------------- |
-| `DATABASE_URL`          | Yes        | PostgreSQL connection string                                      |
-| `AUTH_SECRET`           | Yes        | High-entropy secret for secure authentication                     |
-| `CRON_SECRET`           | Production | Protects future scheduled job calls                               |
-| `APP_ORIGIN`            | Production | Comma-separated permitted app origins                             |
-| `SMS_PROVIDER`          | No         | `console` for local development; change later for a real provider |
-| `SMS_SENDER_ID`         | No         | Sender label for future SMS delivery                              |
-| `SMS_WEBHOOK_URL`       | No         | Adapter endpoint for a future SMS provider                        |
-| `SMS_WEBHOOK_TOKEN`     | No         | Secret used by the webhook SMS adapter                            |
-| `ALLOW_PRODUCTION_SEED` | No         | Must be `true` to deliberately allow a production seed run        |
+| Variable                | Required     | Purpose                                                    |
+| ----------------------- | ------------ | ---------------------------------------------------------- |
+| `DATABASE_URL`          | Yes          | PostgreSQL connection string                               |
+| `AUTH_SECRET`           | Yes          | High-entropy secret for secure authentication              |
+| `CRON_SECRET`           | Production   | Protects future scheduled job calls                        |
+| `APP_ORIGIN`            | Production   | Comma-separated permitted app origins                      |
+| `SMS_PROVIDER`          | No           | `console`, `webhook`, or `nextsms`                         |
+| `SMS_SENDER_ID`         | No           | Default sender label used when a provider is enabled       |
+| `SMS_WEBHOOK_URL`       | No           | Adapter endpoint for a custom SMS provider                 |
+| `SMS_WEBHOOK_TOKEN`     | No           | Secret used by the webhook SMS adapter                     |
+| `NEXTSMS_API_TOKEN`     | With NextSMS | Bearer token from NextSMS → Customization → API Keys       |
+| `NEXTSMS_SENDER_ID`     | With NextSMS | Approved Sender ID; falls back to `SMS_SENDER_ID`          |
+| `NEXTSMS_BASE_URL`      | No           | Defaults to `https://messaging-service.co.tz`              |
+| `ALLOW_PRODUCTION_SEED` | No           | Must be `true` to deliberately allow a production seed run |
 
 Never commit `.env` or put secrets in `NEXT_PUBLIC_*` variables.
 
@@ -128,6 +131,21 @@ Schedule it every few minutes with whatever scheduler you trust:
 With `SMS_PROVIDER=console` the worker records a `SENT` row and logs the message instead of
 contacting a provider, which is the default for development. Live SMS is never sent until a real
 provider adapter is configured.
+
+### NextSMS (Tanzania)
+
+Set `SMS_PROVIDER=nextsms`, `NEXTSMS_API_TOKEN` and `NEXTSMS_SENDER_ID`. The adapter calls the
+NextSMS Messaging API v2 (`POST /api/sms/v2/text/single`) with a bearer token, sends from the
+approved Sender ID, and stores the returned 64-bit `messageId` as a string so it keeps its exact
+digits. Numbers are normalised to `255XXXXXXXXX`.
+
+NextSMS answers HTTP 200 even when a recipient is refused, so the adapter reads
+`messages[0].status.groupName`: `PENDING` counts as accepted, `REJECTED`/`FAILED` raises the
+provider's reason (for example `REJECTED_SOURCE` when the Sender ID is not approved) and the worker
+retries or marks the message `FAILED`. Delivery reports and callbacks are configured in the NextSMS
+dashboard, not per request.
+
+Use `NEXTSMS_BASE_URL` only for a sandbox or a proxy; the default is production.
 
 ## Production build
 
