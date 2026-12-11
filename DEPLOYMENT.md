@@ -1,7 +1,7 @@
 ﻿# Deploying UZAUZA to https://uzauza.avast.co.tz
 
 The app is a Next.js 15 server application with a PostgreSQL database (Supabase) and a background
-worker triggered over HTTP. It needs a long-running Node process â€” static hosting or plain PHP
+worker triggered over HTTP. It needs a long-running Node process — static hosting or plain PHP
 hosting will not run it.
 
 ## Current production: Vercel
@@ -28,7 +28,7 @@ Value: 0135de43f7d981dd.vercel-dns-017.com
 the old shared host and shows 403.
 
 **Deploy:** `vercel deploy --prod --yes` from the project root, or connect the GitHub repository in
-the Vercel dashboard (Settings â†’ Git) so every push to `main` deploys.
+the Vercel dashboard (Settings → Git) so every push to `main` deploys.
 
 **Cron:** `vercel.json` registers `/api/cron` daily at 05:00 on the free plan. For five-minute runs,
 either point cron-job.org at `POST https://uzauza.avast.co.tz/api/cron` with
@@ -50,7 +50,7 @@ The sections below describe a self-hosted server, which remains an option instea
 
 ## 2. Production environment
 
-Create `.env` on the server â€” never commit it:
+Create `.env` on the server — never commit it:
 
 ```env
 DATABASE_URL="postgresql://postgres.<ref>:<password>@aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require"
@@ -125,7 +125,7 @@ server {
 }
 ```
 
-Session cookies are marked `Secure` when `NODE_ENV=production`, so HTTPS is mandatory â€” without it,
+Session cookies are marked `Secure` when `NODE_ENV=production`, so HTTPS is mandatory — without it,
 sign-in will appear to succeed and then bounce back to `/login`.
 
 ## 5. Scheduler
@@ -137,12 +137,12 @@ Queued reminders and SMS only move when something calls the worker. Run it every
   https://uzauza.avast.co.tz/api/cron >/dev/null
 ```
 
-The endpoint returns `{"ok":true,"queued":â€¦,"sent":â€¦,"failed":â€¦}` and refuses to run without the
+The endpoint returns `{"ok":true,"queued":…,"sent":…,"failed":…}` and refuses to run without the
 secret.
 
 ## 6. NextSMS delivery callbacks
 
-In the NextSMS dashboard: **Customer Profile â†’ Customization â†’ Webhooks**.
+In the NextSMS dashboard: **Customer Profile → Customization → Webhooks**.
 
 - Delivery Callback URL: `https://uzauza.avast.co.tz/api/sms/callback`
 - Verify Token: the same value as `NEXTSMS_CALLBACK_TOKEN`

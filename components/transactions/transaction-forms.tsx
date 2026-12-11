@@ -61,7 +61,7 @@ function CustomerSelect({
         <option value="">Choose customer</option>
         {customers.map((customer) => (
           <option value={customer.id} key={customer.id}>
-            {customer.fullName} Ã¢â‚¬â€ {formatTzs(customer.balanceTzs)}
+            {customer.fullName} — {formatTzs(customer.balanceTzs)}
           </option>
         ))}
       </select>
@@ -117,7 +117,7 @@ function ItemRows({
                 onChange={(event) => chooseProduct(row.key, event.target.value)}
                 aria-label="Item"
               >
-                <option value="">Custom itemÃ¢â‚¬Â¦</option>
+                <option value="">Custom item…</option>
                 {products.map((product) => (
                   <option value={product.id} key={product.id}>
                     {product.name}
@@ -165,7 +165,7 @@ function ItemRows({
               }
               aria-label="Remove item"
             >
-              Ãƒâ€”
+              ×
             </button>
           </div>
         );
@@ -294,7 +294,7 @@ export function CreditForm({
         )}
       </p>
       <div className="form-actions">
-        <FormSubmitButton pendingLabel="Recording creditÃ¢â‚¬Â¦">Record credit</FormSubmitButton>
+        <FormSubmitButton pendingLabel="Recording credit…">Record credit</FormSubmitButton>
       </div>
     </form>
   );
@@ -391,7 +391,7 @@ export function PaymentForm({
         When a valid mobile number exists, UZAUZA queues a payment confirmation SMS automatically.
       </p>
       <div className="form-actions">
-        <FormSubmitButton pendingLabel="Recording paymentÃ¢â‚¬Â¦">Record payment</FormSubmitButton>
+        <FormSubmitButton pendingLabel="Recording payment…">Record payment</FormSubmitButton>
       </div>
     </form>
   );
