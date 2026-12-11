@@ -105,6 +105,30 @@ Never commit `.env` or put secrets in `NEXT_PUBLIC_*` variables.
 | `pnpm build`                       | Generate Prisma Client and produce a production build |
 | `pnpm start`                       | Run the production server after building              |
 
+## Scheduled reminders and SMS
+
+`GET /api/cron` (or `POST`) runs one bounded worker pass: it materialises due reminders into the
+SMS queue, then delivers queued messages. Each pass handles at most 50 reminders and 50 messages,
+retries a failed send three times with a five-minute backoff, and reclaims claims abandoned by a
+crashed run. The endpoint authenticates with `CRON_SECRET` as a bearer token and is disabled
+(HTTP 503) when that variable is unset.
+
+```powershell
+$headers = @{ Authorization = "Bearer $env:CRON_SECRET" }
+Invoke-RestMethod -Headers $headers https://your-app.example/api/cron
+```
+
+Schedule it every few minutes with whatever scheduler you trust:
+
+- **Vercel Cron** — add a `crons` entry for `/api/cron`; Vercel sends the bearer header
+  automatically when `CRON_SECRET` exists in the project environment.
+- **Supabase `pg_cron` + `pg_net`** — call the endpoint from the database on a schedule.
+- **systemd timer or plain cron** — `curl` the endpoint with the bearer header.
+
+With `SMS_PROVIDER=console` the worker records a `SENT` row and logs the message instead of
+contacting a provider, which is the default for development. Live SMS is never sent until a real
+provider adapter is configured.
+
 ## Production build
 
 1. Set every required production environment variable.

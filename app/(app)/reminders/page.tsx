@@ -2,7 +2,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
-import { ReminderStatusBadge } from "@/components/financial-status-badge";
+import { ReminderStatusBadge, SmsStatusBadge } from "@/components/financial-status-badge";
 import { formatDateTime, phoneForDisplay } from "@/lib/formatters";
 import {
   getReminderList,
@@ -36,6 +36,7 @@ export default async function RemindersPage({
   const status = pickFilter(params.status, REMINDER_STATUS_FILTERS, "all");
   const page = parsePage(params.page);
   const reminders = await getReminderList(actor.business.id, { status, page });
+  const schedulerConfigured = Boolean(process.env.CRON_SECRET);
 
   return (
     <>
@@ -48,9 +49,10 @@ export default async function RemindersPage({
           </Link>
         }
       />
-      <p className="notice">
-        Reminders are queued in the order they become due. SMS delivery is not yet connected in this
-        build — queued reminders stay visible here until the delivery worker is enabled.
+      <p className={schedulerConfigured ? "notice" : "notice notice-warning"}>
+        {schedulerConfigured
+          ? "A scheduled worker processes due reminders and queued SMS in small batches. Delivery status appears in the Delivery column below."
+          : "The scheduler secret (CRON_SECRET) is not configured, so reminders will queue but will not be sent."}
       </p>
       <nav className="filter-pills" aria-label="Filter reminders" style={{ margin: "18px 0" }}>
         {REMINDER_STATUS_FILTERS.map((value) => (
@@ -75,6 +77,7 @@ export default async function RemindersPage({
                   <th>Recipient</th>
                   <th>Message</th>
                   <th>Status</th>
+                  <th>Delivery</th>
                 </tr>
               </thead>
               <tbody>
@@ -106,6 +109,20 @@ export default async function RemindersPage({
                       {reminder.failureReason ? (
                         <span className="table-secondary">{reminder.failureReason}</span>
                       ) : null}
+                    </td>
+                    <td>
+                      {reminder.smsMessage ? (
+                        <>
+                          <SmsStatusBadge status={reminder.smsMessage.status} />
+                          {reminder.smsMessage.failureReason ? (
+                            <span className="table-secondary">
+                              {reminder.smsMessage.failureReason}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        <span className="table-subtle">Not queued</span>
+                      )}
                     </td>
                   </tr>
                 ))}

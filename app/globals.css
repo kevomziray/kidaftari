@@ -1167,6 +1167,11 @@ button:disabled {
   font-size: 14px;
   line-height: 1.45;
 }
+.notice-warning {
+  color: #9b1c1c;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+}
 .summary-header {
   display: flex;
   flex-wrap: wrap;

@@ -198,6 +198,9 @@ export async function getReminderList(
       where,
       include: {
         customer: { select: { id: true, fullName: true, customerNumber: true, phone: true } },
+        smsMessage: {
+          select: { status: true, provider: true, sentAt: true, failureReason: true },
+        },
       },
       orderBy: [{ scheduledAt: "desc" }, { createdAt: "desc" }],
       skip: (page - 1) * PAGE_SIZE,
