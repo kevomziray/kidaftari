@@ -1,0 +1,59 @@
+name: CI and release bundle
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.19.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec prisma generate
+      - run: pnpm run typecheck
+      - run: pnpm run lint
+      - run: pnpm run format
+      - run: pnpm test
+
+  bundle:
+    name: Release bundle
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.19.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build standalone server
+        env:
+          NEXT_STANDALONE: "1"
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: pnpm build
+      - name: Assemble upload bundle
+        run: |
+          mkdir -p release/.next
+          cp -r .next/standalone/. release/
+          cp -r .next/static release/.next/static
+          cp -r public release/public
+          cp .env.example release/.env.example
+          tar -czf kidaftari-release-${{ github.sha }}.tar.gz -C release .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kidaftari-release-${{ github.sha }}
+          path: kidaftari-release-${{ github.sha }}.tar.gz
+          retention-days: 30
