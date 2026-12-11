@@ -1,4 +1,4 @@
-import "server-only";
+﻿import "server-only";
 
 import { prisma } from "@/lib/prisma";
 
@@ -6,7 +6,7 @@ export type ProductOption = {
   id: string;
   name: string;
   unit: string | null;
-  unitPrice: number;
+  unitPrice: number | null;
 };
 
 /** Active catalogue items offered when recording credit, cheapest to type. */

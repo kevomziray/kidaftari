@@ -444,20 +444,24 @@ model AuditLog {
 /// lines snapshot the price they were sold at, so editing a product never
 /// rewrites history. Products are deactivated, never deleted.
 model Product {
-  id         String   @id @default(uuid()) @db.Uuid
-  businessId String   @db.Uuid
-  name       String   @db.VarChar(120)
-  unit       String?  @db.VarChar(20)
-  unitPrice  Int
-  active     Boolean  @default(true) @map("isActive")
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id            String   @id @default(uuid()) @db.Uuid
+  businessId    String   @db.Uuid
+  catalogItemId String?  @db.Uuid
+  name          String   @db.VarChar(120)
+  unit          String?  @db.VarChar(20)
+  /// Null until the shop sets its own price. Catalogue items arrive without one.
+  unitPrice     Int?
+  active        Boolean  @default(true) @map("isActive")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  business Business         @relation("BusinessProducts", fields: [businessId], references: [id], onDelete: Restrict)
-  lines    CreditLineItem[]
+  business    Business         @relation("BusinessProducts", fields: [businessId], references: [id], onDelete: Restrict)
+  catalogItem CatalogItem?     @relation(fields: [catalogItemId], references: [id], onDelete: SetNull)
+  lines       CreditLineItem[]
 
   @@unique([businessId, name])
   @@index([businessId, active])
+  @@index([catalogItemId])
 }
 
 /// One line of a credit sale. `nameSnapshot` and `unitPriceTzs` are frozen at
@@ -482,6 +486,77 @@ model CreditLineItem {
   @@unique([businessId, id])
   @@index([businessId, creditId])
   @@index([productId])
+}
+
+// -----------------------------------------------------------------------------
+// Stage 8 platform catalogue and super admin
+// -----------------------------------------------------------------------------
+
+/// A curated item that shops can pick from. It never carries a price: pricing
+/// belongs to each business, and credit lines snapshot the price they were sold
+/// at. Admins own this table; shops only read it.
+model CatalogItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique @db.VarChar(120)
+  nameSw      String?  @db.VarChar(120)
+  aliases     String[] @default([])
+  unit        String   @db.VarChar(20)
+  category    String   @db.VarChar(60)
+  active      Boolean  @default(true) @map("isActive")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products Product[]
+
+  @@index([category, active])
+}
+
+/// A platform administrator. Deliberately separate from User, which always
+/// belongs to one business, so no tenant account can be escalated into this.
+model PlatformAdmin {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique @db.VarChar(320)
+  name         String    @db.VarChar(160)
+  passwordHash String    @db.VarChar(255)
+  active       Boolean   @default(true) @map("isActive")
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions PlatformSession[]
+  audit    PlatformAudit[]
+}
+
+model PlatformSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  adminId    String    @db.Uuid
+  tokenHash  String    @unique @db.VarChar(255)
+  expiresAt  DateTime
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  admin PlatformAdmin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, expiresAt])
+  @@index([expiresAt])
+}
+
+/// Platform-level audit trail; the tenant AuditLog requires a businessId.
+model PlatformAudit {
+  id          String   @id @default(uuid()) @db.Uuid
+  adminId     String?  @db.Uuid
+  action      String   @db.VarChar(100)
+  entityType  String   @db.VarChar(100)
+  entityId    String?  @db.VarChar(191)
+  description String?  @db.Text
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  admin PlatformAdmin? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
 }
 
 // -----------------------------------------------------------------------------

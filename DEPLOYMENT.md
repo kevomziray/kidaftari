@@ -172,4 +172,3 @@ data loss.
 - [ ] Cron calls `/api/cron` and returns `ok`
 - [ ] NextSMS webhook configured; a test send reaches `DELIVERED`
 - [ ] `SMS_PROVIDER=console` if you are not ready to spend money on sends yet
-

@@ -109,6 +109,33 @@ Never commit `.env` or put secrets in `NEXT_PUBLIC_*` variables.
 | `pnpm build`                       | Generate Prisma Client and produce a production build |
 | `pnpm start`                       | Run the production server after building              |
 
+## Catalogue and platform admin
+
+Item names are curated centrally so shops never invent their own spellings. The catalogue holds
+names, units and search aliases — **never prices**. A shop imports items from the catalogue on the
+Items page, then sets its own price; that price belongs to the business and is snapshotted onto each
+credit line when it is sold.
+
+Platform administrators are a separate identity from shop users, with their own table, session
+cookie and `/admin` area. Create the first one from the command line, which prompts for the password
+and stores only its bcrypt hash:
+
+```powershell
+pnpm admin:create --email admin@example.com
+```
+
+Reset an existing admin's password with the same command (it offers to overwrite, or pass `--force`).
+
+Seed or extend the starter catalogue (idempotent, skips existing names):
+
+```powershell
+pnpm catalog:seed
+```
+
+Admins manage the catalogue at `/admin/catalogue`: add items in English and Swahili, choose a unit
+(`pcs`, `kg`, `g`, `litre`, `ml`, `bag`, `box`), set search aliases, and retire items that shops
+should no longer see. Retiring an item never changes a shop's existing items or credit history.
+
 ## Scheduled reminders and SMS
 
 `GET /api/cron` (or `POST`) runs one bounded worker pass: it materialises due reminders into the

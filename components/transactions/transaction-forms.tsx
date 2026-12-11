@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
@@ -9,7 +9,7 @@ import { formatTzs } from "@/lib/formatters";
 import type { ActionState } from "@/lib/validation";
 
 type CustomerOption = { id: string; fullName: string; balanceTzs: number };
-type ProductOption = { id: string; name: string; unit: string | null; unitPrice: number };
+type ProductOption = { id: string; name: string; unit: string | null; unitPrice: number | null };
 const initialState: ActionState = {};
 
 function newKey() {
@@ -61,7 +61,7 @@ function CustomerSelect({
         <option value="">Choose customer</option>
         {customers.map((customer) => (
           <option value={customer.id} key={customer.id}>
-            {customer.fullName} â€” {formatTzs(customer.balanceTzs)}
+            {customer.fullName} Ã¢â‚¬â€ {formatTzs(customer.balanceTzs)}
           </option>
         ))}
       </select>
@@ -94,7 +94,7 @@ function ItemRows({
     update(key, {
       productId,
       name: product?.name ?? "",
-      unitPrice: product ? String(product.unitPrice) : "",
+      unitPrice: product?.unitPrice != null ? String(product.unitPrice) : "",
     });
   }
 
@@ -117,7 +117,7 @@ function ItemRows({
                 onChange={(event) => chooseProduct(row.key, event.target.value)}
                 aria-label="Item"
               >
-                <option value="">Custom itemâ€¦</option>
+                <option value="">Custom itemÃ¢â‚¬Â¦</option>
                 {products.map((product) => (
                   <option value={product.id} key={product.id}>
                     {product.name}
@@ -165,7 +165,7 @@ function ItemRows({
               }
               aria-label="Remove item"
             >
-              Ã—
+              Ãƒâ€”
             </button>
           </div>
         );
@@ -294,7 +294,7 @@ export function CreditForm({
         )}
       </p>
       <div className="form-actions">
-        <FormSubmitButton pendingLabel="Recording creditâ€¦">Record credit</FormSubmitButton>
+        <FormSubmitButton pendingLabel="Recording creditÃ¢â‚¬Â¦">Record credit</FormSubmitButton>
       </div>
     </form>
   );
@@ -391,7 +391,7 @@ export function PaymentForm({
         When a valid mobile number exists, UZAUZA queues a payment confirmation SMS automatically.
       </p>
       <div className="form-actions">
-        <FormSubmitButton pendingLabel="Recording paymentâ€¦">Record payment</FormSubmitButton>
+        <FormSubmitButton pendingLabel="Recording paymentÃ¢â‚¬Â¦">Record payment</FormSubmitButton>
       </div>
     </form>
   );

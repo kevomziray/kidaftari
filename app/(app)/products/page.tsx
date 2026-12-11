@@ -2,9 +2,11 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { FlashMessage } from "@/components/flash-message";
 import { PageHeader } from "@/components/page-header";
+import { CatalogPicker } from "@/components/products/catalog-picker";
 import { ProductForm } from "@/components/products/product-form";
 import { Card } from "@/components/ui/card";
 import { formatTzs } from "@/lib/formatters";
+import { getAvailableCatalogItems } from "@/lib/catalog";
 import { getProductList } from "@/lib/products";
 import { requirePermission } from "@/lib/tenant";
 import { toggleProductAction, updateProductAction } from "@/app/actions/products";
@@ -27,9 +29,15 @@ export default async function ProductsPage({
 }) {
   const actor = await requirePermission("manage_products");
   const params = await searchParams;
-  const products = await getProductList(actor.business.id);
+  const [products, catalogItems] = await Promise.all([
+    getProductList(actor.business.id),
+    getAvailableCatalogItems(actor.business.id),
+  ]);
+  const unpriced = products.filter((product) => product.unitPrice === null).length;
   const flashKey = Object.keys(messages).find((key) => params[key]);
   const flash = flashKey ? messages[flashKey] : null;
+  const imported = Number(params.imported ?? 0);
+  const skipped = Number(params.skipped ?? 0);
 
   return (
     <>
@@ -42,15 +50,49 @@ export default async function ProductsPage({
           </Link>
         }
       />
+      {params.imported ? (
+        <FlashMessage
+          message={`Added ${imported} item${imported === 1 ? "" : "s"} from the catalogue${
+            skipped ? `, skipped ${skipped} already on your list` : ""
+          }. Set a price for each before selling it.`}
+          tone={imported ? "success" : "info"}
+        />
+      ) : null}
+      {params.import === "empty" ? (
+        <FlashMessage message="Select at least one catalogue item first." tone="warning" />
+      ) : null}
+      {unpriced ? (
+        <p className="notice notice-warning">
+          {unpriced} item{unpriced === 1 ? "" : "s"} still need a price. Unpriced items cannot be
+          added to a credit until you set one.
+        </p>
+      ) : null}
       {flash ? <FlashMessage message={flash.text} tone={flash.tone} /> : null}
       <div className="product-layout">
-        <Card>
-          <div className="card-heading">
-            <h2>Add an item</h2>
-          </div>
-          <ProductForm />
-        </Card>
-        <section aria-label="Catalogue">
+        <div className="product-side">
+          <Card>
+            <div className="card-heading">
+              <h2>Add from catalogue</h2>
+            </div>
+            <CatalogPicker
+              items={catalogItems.map((item) => ({
+                id: item.id,
+                name: item.name,
+                nameSw: item.nameSw,
+                aliases: item.aliases,
+                unit: item.unit,
+                category: item.category,
+              }))}
+            />
+          </Card>
+          <Card>
+            <div className="card-heading">
+              <h2>Add a custom item</h2>
+            </div>
+            <ProductForm />
+          </Card>
+        </div>
+        <section aria-label="Your items">
           {products.length ? (
             <div className="product-list">
               {products.map((product) => (
@@ -76,7 +118,8 @@ export default async function ProductsPage({
                       type="number"
                       min="1"
                       step="1"
-                      defaultValue={product.unitPrice}
+                      defaultValue={product.unitPrice ?? ""}
+                      placeholder="price"
                       aria-label={`Price for ${product.name}`}
                       required
                     />
@@ -86,7 +129,11 @@ export default async function ProductsPage({
                   </form>
                   <div className="product-meta">
                     <span className="table-secondary">
-                      {formatTzs(product.unitPrice)}
+                      {product.unitPrice === null ? (
+                        <span className="status-badge status-pending">Set price</span>
+                      ) : (
+                        formatTzs(product.unitPrice)
+                      )}
                       {product.unit ? ` / ${product.unit}` : ""} · {product._count.lines} credit
                       {product._count.lines === 1 ? "" : "s"}
                     </span>
@@ -114,7 +161,7 @@ export default async function ProductsPage({
           ) : (
             <EmptyState
               title="No items yet"
-              description="Add the products you sell on credit, then recording a credit becomes a matter of choosing items and quantities."
+              description="Pick a few from the catalogue on the left, or add a custom item. Recording credit then becomes choosing items and quantities."
             />
           )}
         </section>

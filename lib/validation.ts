@@ -118,3 +118,19 @@ export type ActionState = {
 export function invalidState(error: z.ZodError): ActionState {
   return { message: "Please correct the highlighted fields.", errors: error.flatten().fieldErrors };
 }
+
+export const ADMIN_UNITS = ["pcs", "kg", "g", "litre", "ml", "bag", "box"] as const;
+export type CatalogUnit = (typeof ADMIN_UNITS)[number];
+
+export const catalogItemSchema = z.object({
+  name: requiredText("Item name", 120),
+  nameSw: optionalText(120),
+  aliases: optionalText(400),
+  unit: z.enum(ADMIN_UNITS),
+  category: requiredText("Category", 60),
+});
+
+export const adminSignInSchema = z.object({
+  email: z.email("Enter a valid email address."),
+  password: z.string().min(1, "Password is required."),
+});

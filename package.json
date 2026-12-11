@@ -17,7 +17,9 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "db:verify": "node --env-file=.env --import tsx prisma/verify.ts"
+    "db:verify": "node --env-file=.env --import tsx prisma/verify.ts",
+    "admin:create": "node --env-file=.env --import tsx scripts/admin-create.ts",
+    "catalog:seed": "node --env-file=.env --import tsx scripts/catalog-seed.ts"
   },
   "prisma": {
     "seed": "node --import tsx prisma/seed.ts"

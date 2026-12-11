@@ -1,4 +1,4 @@
-import "server-only";
+﻿import "server-only";
 import { createHmac } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getServerEnv } from "@/lib/env";
@@ -21,14 +21,21 @@ export async function consumeAuthLimit(key: string, limit: number, windowSeconds
   return { allowed: row.count <= limit, retryAfterSeconds: row.retryAfterSeconds };
 }
 
-export async function checkAuthRateLimit(kind: "signin" | "register", identifier: string) {
-  const seconds = kind === "signin" ? 15 * 60 : 60 * 60;
+export async function checkAuthRateLimit(
+  kind: "signin" | "register" | "admin-signin",
+  identifier: string,
+) {
+  const seconds = kind === "register" ? 60 * 60 : 15 * 60;
   // A shared ceiling also limits identifier spraying, without trusting spoofable IP headers.
-  const global = await consumeAuthLimit(`${kind}:global`, kind === "signin" ? 300 : 30, seconds);
+  const global = await consumeAuthLimit(`${kind}:global`, kind === "register" ? 30 : 300, seconds);
   if (!global.allowed) return global;
   await prisma.$executeRaw`
     DELETE FROM "AuthRateLimit" WHERE "key" IN
       (SELECT "key" FROM "AuthRateLimit" WHERE "resetAt" < CURRENT_TIMESTAMP LIMIT 100)
   `;
-  return consumeAuthLimit(`${kind}:identifier:${identifier}`, kind === "signin" ? 10 : 5, seconds);
+  return consumeAuthLimit(
+    `${kind}:identifier:${identifier}`,
+    kind === "register" ? 5 : 10,
+    seconds,
+  );
 }
