@@ -6,15 +6,15 @@ hosting will not run it.
 
 ## Current production: Vercel
 
-| Item | Value |
-| --- | --- |
-| Vercel project | `uzauza` (team Uzauza) |
-| Production URL | https://uzauza.vercel.app |
-| Custom domain | https://uzauza.avast.co.tz |
-| Framework / Node | Next.js preset, Node 22.x |
-| Build | `pnpm build` (`prisma generate && next build`) |
-| Environment | set in the Vercel dashboard; `.vercelignore` keeps `.env` out of uploads |
-| Database | Supabase transaction pooler, port 6543, `pgbouncer=true&connection_limit=1` |
+| Item             | Value                                                                       |
+| ---------------- | --------------------------------------------------------------------------- |
+| Vercel project   | `uzauza` (team Uzauza)                                                      |
+| Production URL   | https://uzauza.vercel.app                                                   |
+| Custom domain    | https://uzauza.avast.co.tz                                                  |
+| Framework / Node | Next.js preset, Node 22.x                                                   |
+| Build            | `pnpm build` (`prisma generate && next build`)                              |
+| Environment      | set in the Vercel dashboard; `.vercelignore` keeps `.env` out of uploads    |
+| Database         | Supabase transaction pooler, port 6543, `pgbouncer=true&connection_limit=1` |
 
 **DNS record required at Primezone** (replace the existing `A 185.146.167.204` for this name):
 

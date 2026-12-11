@@ -9,6 +9,7 @@ export default async function MorePage() {
   const links =
     actor.user.role === "OWNER"
       ? [
+          ["Items", "Products you sell on credit, with their prices", "/products"],
           ["Reminders", "Configure and review customer reminders", "/reminders"],
           ["Reports", "See simple business totals", "/reports"],
           ["Settings", "Manage your business details and SMS preferences", "/settings"],

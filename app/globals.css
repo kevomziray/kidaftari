@@ -1172,6 +1172,11 @@ button:disabled {
   background: #fff1f2;
   border: 1px solid #fecdd3;
 }
+.notice-link {
+  color: #07553a;
+  font-weight: 750;
+  text-decoration: underline;
+}
 .summary-header {
   display: flex;
   flex-wrap: wrap;

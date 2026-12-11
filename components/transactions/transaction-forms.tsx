@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { recordCreditAction, recordPaymentAction } from "@/app/actions/ledger";
 import { ActionMessage, FieldError } from "@/components/ui/action-message";
@@ -60,7 +61,7 @@ function CustomerSelect({
         <option value="">Choose customer</option>
         {customers.map((customer) => (
           <option value={customer.id} key={customer.id}>
-            {customer.fullName} — {formatTzs(customer.balanceTzs)}
+            {customer.fullName} â€” {formatTzs(customer.balanceTzs)}
           </option>
         ))}
       </select>
@@ -116,7 +117,7 @@ function ItemRows({
                 onChange={(event) => chooseProduct(row.key, event.target.value)}
                 aria-label="Item"
               >
-                <option value="">Custom item…</option>
+                <option value="">Custom itemâ€¦</option>
                 {products.map((product) => (
                   <option value={product.id} key={product.id}>
                     {product.name}
@@ -164,7 +165,7 @@ function ItemRows({
               }
               aria-label="Remove item"
             >
-              ×
+              Ã—
             </button>
           </div>
         );
@@ -280,12 +281,20 @@ export function CreditForm({
       </div>
       <input type="hidden" name="submissionId" value={id} />
       <p className="notice">
-        {itemised
-          ? "Prices are saved with the credit, so changing an item later never rewrites this record."
-          : "Add catalogue items on the Items page to record credit by item instead of a single amount."}
+        {itemised ? (
+          "Prices are saved with the credit, so changing an item later never rewrites this record."
+        ) : (
+          <>
+            Add catalogue items on the{" "}
+            <Link href="/products" className="notice-link">
+              Items page
+            </Link>{" "}
+            to record credit by item instead of a single amount.
+          </>
+        )}
       </p>
       <div className="form-actions">
-        <FormSubmitButton pendingLabel="Recording credit…">Record credit</FormSubmitButton>
+        <FormSubmitButton pendingLabel="Recording creditâ€¦">Record credit</FormSubmitButton>
       </div>
     </form>
   );
@@ -382,7 +391,7 @@ export function PaymentForm({
         When a valid mobile number exists, UZAUZA queues a payment confirmation SMS automatically.
       </p>
       <div className="form-actions">
-        <FormSubmitButton pendingLabel="Recording payment…">Record payment</FormSubmitButton>
+        <FormSubmitButton pendingLabel="Recording paymentâ€¦">Record payment</FormSubmitButton>
       </div>
     </form>
   );
