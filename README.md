@@ -72,20 +72,21 @@ public/        Static assets
 
 ## Environment variables
 
-| Variable                | Required     | Purpose                                                    |
-| ----------------------- | ------------ | ---------------------------------------------------------- |
-| `DATABASE_URL`          | Yes          | PostgreSQL connection string                               |
-| `AUTH_SECRET`           | Yes          | High-entropy secret for secure authentication              |
-| `CRON_SECRET`           | Production   | Protects future scheduled job calls                        |
-| `APP_ORIGIN`            | Production   | Comma-separated permitted app origins                      |
-| `SMS_PROVIDER`          | No           | `console`, `webhook`, or `nextsms`                         |
-| `SMS_SENDER_ID`         | No           | Default sender label used when a provider is enabled       |
-| `SMS_WEBHOOK_URL`       | No           | Adapter endpoint for a custom SMS provider                 |
-| `SMS_WEBHOOK_TOKEN`     | No           | Secret used by the webhook SMS adapter                     |
-| `NEXTSMS_API_TOKEN`     | With NextSMS | Bearer token from NextSMS → Customization → API Keys       |
-| `NEXTSMS_SENDER_ID`     | With NextSMS | Approved Sender ID; falls back to `SMS_SENDER_ID`          |
-| `NEXTSMS_BASE_URL`      | No           | Defaults to `https://messaging-service.co.tz`              |
-| `ALLOW_PRODUCTION_SEED` | No           | Must be `true` to deliberately allow a production seed run |
+| Variable                 | Required     | Purpose                                                    |
+| ------------------------ | ------------ | ---------------------------------------------------------- |
+| `DATABASE_URL`           | Yes          | PostgreSQL connection string                               |
+| `AUTH_SECRET`            | Yes          | High-entropy secret for secure authentication              |
+| `CRON_SECRET`            | Production   | Protects future scheduled job calls                        |
+| `APP_ORIGIN`             | Production   | Comma-separated permitted app origins                      |
+| `SMS_PROVIDER`           | No           | `console`, `webhook`, or `nextsms`                         |
+| `SMS_SENDER_ID`          | No           | Default sender label used when a provider is enabled       |
+| `SMS_WEBHOOK_URL`        | No           | Adapter endpoint for a custom SMS provider                 |
+| `SMS_WEBHOOK_TOKEN`      | No           | Secret used by the webhook SMS adapter                     |
+| `NEXTSMS_API_TOKEN`      | With NextSMS | Bearer token from NextSMS → Customization → API Keys       |
+| `NEXTSMS_SENDER_ID`      | With NextSMS | Approved Sender ID; falls back to `SMS_SENDER_ID`          |
+| `NEXTSMS_BASE_URL`       | No           | Defaults to `https://messaging-service.co.tz`              |
+| `NEXTSMS_CALLBACK_TOKEN` | With NextSMS | Delivery callback verify token; matches the dashboard      |
+| `ALLOW_PRODUCTION_SEED`  | No           | Must be `true` to deliberately allow a production seed run |
 
 Never commit `.env` or put secrets in `NEXT_PUBLIC_*` variables.
 
@@ -149,11 +150,14 @@ Use `NEXTSMS_BASE_URL` only for a sandbox or a proxy; the default is production.
 
 ## Production build
 
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the full server procedure (nginx, TLS, scheduler, NextSMS
+webhook and the go-live checklist). The short version:
+
 1. Set every required production environment variable.
 2. Run `pnpm install --frozen-lockfile`.
 3. Run `pnpm db:deploy`.
 4. Run `pnpm build`.
-5. Run `pnpm start` behind HTTPS.
+5. Run `pnpm start` behind HTTPS, or `node .next/standalone/server.js` when `output: "standalone"`.
 
 The public landing page is available at `/`. The authenticated application routes are intentionally protected by the application layout and will lead to sign-in until an account exists.
 

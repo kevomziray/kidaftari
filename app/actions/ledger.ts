@@ -262,6 +262,17 @@ export async function recordPaymentAction(
           },
         });
         const remainingTzs = balanceTzs - parsed.data.amountTzs;
+        if (remainingTzs <= 0) {
+          // Settled: a reminder for a paid customer must not reach them later.
+          await tx.reminder.updateMany({
+            where: {
+              businessId: actor.business.id,
+              customerId: customer.id,
+              status: "PENDING",
+            },
+            data: { status: "CANCELLED", failureReason: "Customer balance is settled." },
+          });
+        }
         if (actor.business.sendPaymentConfirmations) {
           await queuePaymentConfirmation(tx, {
             businessId: actor.business.id,
@@ -361,6 +372,16 @@ export async function reverseTransactionAction(
           throw new Error(
             "Reverse the related payment first. This reversal would create a negative customer balance.",
           );
+        }
+        if (resultingBalance <= 0) {
+          await tx.reminder.updateMany({
+            where: {
+              businessId: actor.business.id,
+              customerId: original.customerId,
+              status: "PENDING",
+            },
+            data: { status: "CANCELLED", failureReason: "Customer balance is settled." },
+          });
         }
 
         const reversalData = {

@@ -721,3 +721,68 @@ describe("stage 6 itemised credit", () => {
     ).toBe(true);
   });
 });
+
+describe("stage 7 reminder lifecycle", () => {
+  function payableCustomer() {
+    return {
+      id: otherId,
+      businessId,
+      fullName: "Neema Juma",
+      phone: "+255712345678",
+      normalizedPhone: "+255712345678",
+      active: true,
+      creditLimit: null,
+      reminderEnabled: true,
+      preferredLanguage: "SW",
+    };
+  }
+
+  const paymentFields = {
+    customerId: otherId,
+    occurredAt: "2026-12-11",
+    paymentMethod: "CASH",
+    paymentReference: "",
+    description: "",
+  };
+
+  it("cancels pending reminders once a payment settles the balance", async () => {
+    signedIn("STAFF");
+    mocks.db.customer.findFirst.mockResolvedValue(payableCustomer());
+    mocks.db.payment.findFirst.mockResolvedValue(null);
+    mocks.db.creditTransaction.aggregate.mockResolvedValue({ _sum: { amount: 3000 } });
+    mocks.db.payment.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
+    mocks.db.payment.create.mockResolvedValue({
+      id: "payment-1",
+      customerId: otherId,
+      amount: 3000,
+    });
+
+    await expect(
+      recordPaymentAction({}, form({ ...paymentFields, amountTzs: "3000" })),
+    ).rejects.toThrow("REDIRECT:/customers/" + otherId + "?payment=recorded");
+
+    expect(mocks.db.reminder.updateMany).toHaveBeenCalledWith({
+      where: { businessId, customerId: otherId, status: "PENDING" },
+      data: { status: "CANCELLED", failureReason: "Customer balance is settled." },
+    });
+  });
+
+  it("keeps reminders when the customer still owes money", async () => {
+    signedIn("STAFF");
+    mocks.db.customer.findFirst.mockResolvedValue(payableCustomer());
+    mocks.db.payment.findFirst.mockResolvedValue(null);
+    mocks.db.creditTransaction.aggregate.mockResolvedValue({ _sum: { amount: 3000 } });
+    mocks.db.payment.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
+    mocks.db.payment.create.mockResolvedValue({
+      id: "payment-2",
+      customerId: otherId,
+      amount: 1000,
+    });
+
+    await expect(
+      recordPaymentAction({}, form({ ...paymentFields, amountTzs: "1000" })),
+    ).rejects.toThrow("REDIRECT:/customers/" + otherId + "?payment=recorded");
+
+    expect(mocks.db.reminder.updateMany).not.toHaveBeenCalled();
+  });
+});

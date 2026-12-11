@@ -19,6 +19,7 @@ const environmentSchema = z.object({
   NEXTSMS_API_TOKEN: z.string().min(1).optional(),
   NEXTSMS_SENDER_ID: z.string().max(32).optional(),
   NEXTSMS_BASE_URL: z.string().url().optional(),
+  NEXTSMS_CALLBACK_TOKEN: z.string().min(16).optional(),
 });
 
 /**
@@ -38,5 +39,6 @@ export function getServerEnv() {
     NEXTSMS_API_TOKEN: process.env.NEXTSMS_API_TOKEN,
     NEXTSMS_SENDER_ID: process.env.NEXTSMS_SENDER_ID,
     NEXTSMS_BASE_URL: process.env.NEXTSMS_BASE_URL,
+    NEXTSMS_CALLBACK_TOKEN: process.env.NEXTSMS_CALLBACK_TOKEN,
   });
 }
