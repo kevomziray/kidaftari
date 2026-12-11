@@ -1,4 +1,4 @@
-# KIDAFTARI project instructions
+# UZAUZA project instructions
 
 ## Stage completion and synchronization
 

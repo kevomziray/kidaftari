@@ -51,9 +51,9 @@ jobs:
           cp -r .next/static release/.next/static
           cp -r public release/public
           cp .env.example release/.env.example
-          tar -czf kidaftari-release-${{ github.sha }}.tar.gz -C release .
+          tar -czf uzauza-release-${{ github.sha }}.tar.gz -C release .
       - uses: actions/upload-artifact@v4
         with:
-          name: kidaftari-release-${{ github.sha }}
-          path: kidaftari-release-${{ github.sha }}.tar.gz
+          name: uzauza-release-${{ github.sha }}
+          path: uzauza-release-${{ github.sha }}.tar.gz
           retention-days: 30

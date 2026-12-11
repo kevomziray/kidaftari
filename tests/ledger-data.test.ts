@@ -109,7 +109,7 @@ describe("ledger queries", () => {
   });
 
   it("scopes credit queries to the business and searches customer fields", async () => {
-    await getCreditList("business-one", { q: "KDF-000001" });
+    await getCreditList("business-one", { q: "UZ-000001" });
     const where = (vi.mocked(prisma.creditTransaction.count).mock.calls[0][0] as { where: unknown })
       .where;
     expect(where).toMatchObject({ businessId: "business-one" });
@@ -158,7 +158,7 @@ describe("report summary", () => {
       {
         id: "customer-1",
         fullName: "Neema Juma",
-        customerNumber: "KDF-000001",
+        customerNumber: "UZ-000001",
         balanceTzs: 40_000,
         status: "OVERDUE",
         oldestOutstanding: { date: date("2026-08-01"), amountTzs: 40_000 },
@@ -166,7 +166,7 @@ describe("report summary", () => {
       {
         id: "customer-2",
         fullName: "Juma Said",
-        customerNumber: "KDF-000002",
+        customerNumber: "UZ-000002",
         balanceTzs: 10_000,
         status: "ACTIVE_CREDIT",
         oldestOutstanding: null,
@@ -174,7 +174,7 @@ describe("report summary", () => {
       {
         id: "customer-3",
         fullName: "Settled Shop",
-        customerNumber: "KDF-000003",
+        customerNumber: "UZ-000003",
         balanceTzs: 0,
         status: "PAID",
         oldestOutstanding: null,

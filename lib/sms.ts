@@ -18,7 +18,7 @@ export interface SmsProviderClient {
 class ConsoleSmsProvider implements SmsProviderClient {
   readonly name = "MOCK" as const;
   async send(input: SmsSendInput) {
-    console.info("[KIDAFTARI SMS — not delivered externally]", input);
+    console.info("[UZAUZA SMS — not delivered externally]", input);
     return { providerMessageId: `mock-${randomUUID()}` };
   }
 }

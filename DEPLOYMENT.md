@@ -1,4 +1,4 @@
-# Deploying KIDAFTARI to https://kidaftari.avast.co.tz
+# Deploying UZAUZA to https://uzauza.avast.co.tz
 
 The app is a Next.js 15 server application with a PostgreSQL database (Supabase) and a background
 worker triggered over HTTP. It needs a long-running Node process — static hosting or plain PHP
@@ -19,7 +19,7 @@ Create `.env` on the server — never commit it:
 DATABASE_URL="postgresql://postgres.<ref>:<password>@aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require"
 AUTH_SECRET="<at least 32 random characters>"
 CRON_SECRET="<at least 32 random characters>"
-APP_ORIGIN="https://kidaftari.avast.co.tz"
+APP_ORIGIN="https://uzauza.avast.co.tz"
 SMS_PROVIDER="nextsms"
 SMS_SENDER_ID="MICHANGO"
 NEXTSMS_API_TOKEN="<NextSMS API key>"
@@ -63,10 +63,10 @@ that has already been applied; add a new one.
 ```nginx
 server {
     listen 443 ssl http2;
-    server_name kidaftari.avast.co.tz;
+    server_name uzauza.avast.co.tz;
 
-    ssl_certificate     /etc/letsencrypt/live/kidaftari.avast.co.tz/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/kidaftari.avast.co.tz/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/uzauza.avast.co.tz/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/uzauza.avast.co.tz/privkey.pem;
 
     client_max_body_size 2m;
 
@@ -83,7 +83,7 @@ server {
 
 server {
     listen 80;
-    server_name kidaftari.avast.co.tz;
+    server_name uzauza.avast.co.tz;
     return 301 https://$host$request_uri;
 }
 ```
@@ -97,7 +97,7 @@ Queued reminders and SMS only move when something calls the worker. Run it every
 
 ```cron
 */5 * * * * curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" \
-  https://kidaftari.avast.co.tz/api/cron >/dev/null
+  https://uzauza.avast.co.tz/api/cron >/dev/null
 ```
 
 The endpoint returns `{"ok":true,"queued":…,"sent":…,"failed":…}` and refuses to run without the
@@ -107,7 +107,7 @@ secret.
 
 In the NextSMS dashboard: **Customer Profile → Customization → Webhooks**.
 
-- Delivery Callback URL: `https://kidaftari.avast.co.tz/api/sms/callback`
+- Delivery Callback URL: `https://uzauza.avast.co.tz/api/sms/callback`
 - Verify Token: the same value as `NEXTSMS_CALLBACK_TOKEN`
 
 The endpoint verifies the token in constant time and moves each message from `SENT` to `DELIVERED`
@@ -126,11 +126,11 @@ data loss.
 
 ## 9. First-deploy checklist
 
-- [ ] DNS for `kidaftari.avast.co.tz` points at the server
+- [ ] DNS for `uzauza.avast.co.tz` points at the server
 - [ ] `.env` present with real values; `APP_ORIGIN` matches the public origin exactly
 - [ ] `pnpm db:deploy` succeeded and `pnpm db:verify` is not required against production data
 - [ ] `pnpm build` succeeded on the server
-- [ ] `https://kidaftari.avast.co.tz/api/health` returns `ok`
+- [ ] `https://uzauza.avast.co.tz/api/health` returns `ok`
 - [ ] Sign-in works and the cookie is `Secure`
 - [ ] Cron calls `/api/cron` and returns `ok`
 - [ ] NextSMS webhook configured; a test send reaches `DELIVERED`

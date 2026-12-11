@@ -28,9 +28,9 @@ export function AppShell({
   return (
     <div className="app-frame">
       <aside className="sidebar">
-        <Link href="/dashboard" className="brand" aria-label="KIDAFTARI home">
-          <span className="brand-mark">K</span>
-          <span>KIDAFTARI</span>
+        <Link href="/dashboard" className="brand" aria-label="UZAUZA home">
+          <span className="brand-mark">U</span>
+          <span>UZAUZA</span>
         </Link>
         <p className="business-name">{businessName}</p>
         <nav className="sidebar-nav" aria-label="Main navigation">
@@ -79,7 +79,7 @@ export function AppShell({
         <header className="app-topbar">
           <div>
             <span className="app-topbar-mobile-brand">
-              <span className="brand-mark">K</span>KIDAFTARI
+              <span className="brand-mark">U</span>UZAUZA
             </span>
             <small>{businessName} · Your Digital Credit Notebook</small>
           </div>

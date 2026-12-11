@@ -5,8 +5,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     <main className="auth-layout">
       <section className="auth-card">
         <Link href="/" className="auth-brand">
-          <span className="brand-mark">K</span>
-          <span>KIDAFTARI</span>
+          <span className="brand-mark">U</span>
+          <span>UZAUZA</span>
         </Link>
         {children}
       </section>

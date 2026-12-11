@@ -43,9 +43,9 @@ async function main() {
     update: {},
     create: {
       id: ids.business,
-      businessName: "KIDAFTARI Demo Shop",
+      businessName: "UZAUZA Demo Shop",
       businessPhone: "+255712000001",
-      businessEmail: "demo-business@kidaftari.test",
+      businessEmail: "demo-business@uzauza.test",
       address: "Dar es Salaam, Tanzania",
       currency: "TZS",
       timezone: "Africa/Dar_es_Salaam",
@@ -54,26 +54,26 @@ async function main() {
   });
 
   await prisma.user.upsert({
-    where: { email: "owner@kidaftari.test" },
+    where: { email: "owner@uzauza.test" },
     update: {},
     create: {
       id: ids.owner,
       businessId: ids.business,
       name: "Demo Owner",
-      email: "owner@kidaftari.test",
+      email: "owner@uzauza.test",
       phone: "+255712000002",
       passwordHash,
       role: "OWNER",
     },
   });
   await prisma.user.upsert({
-    where: { email: "staff@kidaftari.test" },
+    where: { email: "staff@uzauza.test" },
     update: {},
     create: {
       id: ids.staff,
       businessId: ids.business,
       name: "Demo Staff",
-      email: "staff@kidaftari.test",
+      email: "staff@uzauza.test",
       phone: "+255712000003",
       passwordHash,
       role: "STAFF",
@@ -271,7 +271,7 @@ async function main() {
       creditTransactionId: ids.neemaCredit,
       kind: "OVERDUE",
       scheduledAt: new Date("2026-09-02T06:00:00.000Z"),
-      message: "KIDAFTARI Demo Shop: Hello Neema Kweka, your balance is TZS 75,000.",
+      message: "UZAUZA Demo Shop: Hello Neema Kweka, your balance is TZS 75,000.",
       idempotencyKey: "seed-reminder-001",
       createdById: ids.owner,
     },
@@ -288,7 +288,7 @@ async function main() {
       reminderId: ids.reminder,
       type: "REMINDER",
       phoneNumber: "+255712000103",
-      message: "KIDAFTARI Demo Shop: Hello Neema Kweka, your balance is TZS 75,000.",
+      message: "UZAUZA Demo Shop: Hello Neema Kweka, your balance is TZS 75,000.",
       status: "QUEUED",
       idempotencyKey: "seed-sms-001",
       scheduledAt: new Date("2026-09-02T06:00:00.000Z"),
@@ -310,9 +310,9 @@ async function main() {
     },
   });
 
-  console.info("Seeded KIDAFTARI demo data.");
-  console.info("Owner: owner@kidaftari.test / DemoPassword123!");
-  console.info("Staff: staff@kidaftari.test / DemoPassword123!");
+  console.info("Seeded UZAUZA demo data.");
+  console.info("Owner: owner@uzauza.test / DemoPassword123!");
+  console.info("Staff: staff@uzauza.test / DemoPassword123!");
 }
 
 main()

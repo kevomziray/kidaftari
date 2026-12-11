@@ -41,7 +41,7 @@ export function SignInForm() {
         Sign in
       </FormSubmitButton>
       <p className="auth-switch">
-        New to KIDAFTARI? <Link href="/register">Create your account</Link>
+        New to UZAUZA? <Link href="/register">Create your account</Link>
       </p>
     </form>
   );

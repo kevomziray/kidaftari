@@ -3,9 +3,9 @@ import "@/app/globals.css";
 import { ToastProvider } from "@/components/ui/toast";
 
 export const metadata: Metadata = {
-  title: { default: "KIDAFTARI", template: "%s | KIDAFTARI" },
+  title: { default: "UZAUZA", template: "%s | UZAUZA" },
   description: "A simple digital credit notebook for Tanzanian businesses.",
-  applicationName: "KIDAFTARI",
+  applicationName: "UZAUZA",
   formatDetection: { telephone: false },
 };
 

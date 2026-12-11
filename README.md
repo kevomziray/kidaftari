@@ -1,4 +1,4 @@
-# KIDAFTARI
+# UZAUZA
 
 **Your Digital Credit Notebook** — a simple, mobile-first credit notebook for Tanzanian businesses.
 
@@ -165,7 +165,7 @@ The public landing page is available at `/`. The authenticated application route
 
 Every business-owned record has a `businessId`. Server-side finance helpers always scope a customer query to both `businessId` and `customerId`, and the Stage 2 migration also creates composite tenant/customer foreign keys so a transaction cannot be connected to another business's customer at database level.
 
-The migrations enable row-level security on every application table and revoke access from Supabase's `anon` and `authenticated` roles. KIDAFTARI uses its own server-side sessions and Prisma connection, so these tables deliberately have no browser Data API policies. Tenant authorization remains enforced by the server; the database connection must use a trusted server role that can access the tables. The financial-history trigger also uses a fixed search path.
+The migrations enable row-level security on every application table and revoke access from Supabase's `anon` and `authenticated` roles. UZAUZA uses its own server-side sessions and Prisma connection, so these tables deliberately have no browser Data API policies. Tenant authorization remains enforced by the server; the database connection must use a trusted server role that can access the tables. The financial-history trigger also uses a fixed search path.
 
 The canonical financial tables are `CreditTransaction` and `Payment`. Amounts are positive whole TZS values; an outstanding balance is calculated as active credits minus active payments. Financial records are never deleted: corrections set the original record to `REVERSED` or `CANCELLED` with the actor, timestamp, and reason retained. A PostgreSQL trigger rejects updates to the amount, customer, date, reference, or other immutable financial fields. `AuditLog` adds a readable description plus structured before/after metadata.
 
@@ -195,7 +195,7 @@ See [Stage 4 verification](docs/stage-4-verification.md) for the applied migrati
 
 Demo sign-in credentials (development only):
 
-- `owner@kidaftari.test` / `DemoPassword123!`
-- `staff@kidaftari.test` / `DemoPassword123!`
+- `owner@uzauza.test` / `DemoPassword123!`
+- `staff@uzauza.test` / `DemoPassword123!`
 
-# kidaftari
+# uzauza

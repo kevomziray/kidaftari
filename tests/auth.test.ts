@@ -254,7 +254,7 @@ describe("sessions and tenant isolation", () => {
   });
   it("ignores forged tenant cookies and loads fresh role data", async () => {
     signedIn("STAFF");
-    mocks.jar.set("kidaftari_business", otherId);
+    mocks.jar.set("uzauza_business", otherId);
     const actor = await getCurrentActor();
     expect(actor?.business.id).toBe(businessId);
     expect(actor?.user.role).toBe("STAFF");
@@ -503,7 +503,7 @@ describe("stage 4 customer mutations", () => {
     mocks.db.business.update.mockResolvedValue({ nextCustomerNumber: 2 });
     mocks.db.customer.create.mockResolvedValue({
       id: otherId,
-      customerNumber: "KDF-000001",
+      customerNumber: "UZ-000001",
       fullName: "Neema Juma",
       phone: "+255712345678",
     });
@@ -518,7 +518,7 @@ describe("stage 4 customer mutations", () => {
     });
     expect(mocks.db.customer.create.mock.calls[0][0].data).toMatchObject({
       businessId,
-      customerNumber: "KDF-000001",
+      customerNumber: "UZ-000001",
       phone: "+255712345678",
       alternativePhone: "+255755111222",
       preferredLanguage: "SW",
@@ -555,7 +555,7 @@ describe("stage 4 customer mutations", () => {
     mocks.db.customer.findFirst.mockResolvedValue({
       id: otherId,
       businessId,
-      customerNumber: "KDF-000001",
+      customerNumber: "UZ-000001",
       fullName: "Old Name",
       phone: "+255712000000",
       creditLimit: null,

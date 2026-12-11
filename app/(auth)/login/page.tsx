@@ -7,7 +7,7 @@ export default function LoginPage() {
   return (
     <>
       <h1>Welcome back</h1>
-      <p>Sign in to your KIDAFTARI credit notebook.</p>
+      <p>Sign in to your UZAUZA credit notebook.</p>
       <SignInForm />
     </>
   );

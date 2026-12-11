@@ -25,8 +25,8 @@ export function LandingPage() {
     <main className="landing-page">
       <nav className="landing-nav" aria-label="Primary navigation">
         <Link href="/" className="landing-brand">
-          <span className="brand-mark">K</span>
-          <span>KIDAFTARI</span>
+          <span className="brand-mark">U</span>
+          <span>UZAUZA</span>
         </Link>
         <div className="landing-nav-actions">
           <Link className="landing-login" href="/login">
@@ -42,7 +42,7 @@ export function LandingPage() {
         <div className="hero-copy">
           <p className="eyebrow">YOUR DIGITAL CREDIT NOTEBOOK</p>
           <h1>
-            KIDAFTARI — <span>Your Digital Credit Notebook</span>
+            UZAUZA — <span>Your Digital Credit Notebook</span>
           </h1>
           <p className="hero-description">
             Record credit, track balances and automatically remind customers to pay.
@@ -57,10 +57,10 @@ export function LandingPage() {
           </div>
           <p className="hero-note">Simple enough for every shop. Built for Tanzania.</p>
         </div>
-        <div className="hero-visual" aria-label="Example KIDAFTARI dashboard">
+        <div className="hero-visual" aria-label="Example UZAUZA dashboard">
           <div className="visual-top">
             <span className="visual-brand">
-              <i>K</i> KIDAFTARI
+              <i>U</i> UZAUZA
             </span>
             <span className="visual-date">Today</span>
           </div>
@@ -106,7 +106,7 @@ export function LandingPage() {
           <p className="eyebrow">HOW IT WORKS</p>
           <h2>Five simple steps. No complicated bookkeeping.</h2>
           <p>
-            From the first credit sale to the final payment, KIDAFTARI keeps the important things
+            From the first credit sale to the final payment, UZAUZA keeps the important things
             clear.
           </p>
         </div>
@@ -134,11 +134,11 @@ export function LandingPage() {
 
       <footer className="landing-footer">
         <Link href="/" className="landing-brand">
-          <span className="brand-mark">K</span>
-          <span>KIDAFTARI</span>
+          <span className="brand-mark">U</span>
+          <span>UZAUZA</span>
         </Link>
         <p>Your Digital Credit Notebook</p>
-        <span>© {new Date().getFullYear()} KIDAFTARI</span>
+        <span>© {new Date().getFullYear()} UZAUZA</span>
       </footer>
     </main>
   );
