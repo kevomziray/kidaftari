@@ -3,14 +3,17 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 
 /**
- * NextSMS delivery reports.
+ * NextSMS delivery state.
  *
- * `/api/v2/reports` behaves like an inbox: each call returns reports that have
- * not been collected yet and never returns them again. Polling it from the
- * worker keeps delivery state current without configuring a webhook, which also
- * means the app behaves the same on any host.
+ * `/api/v2/reports` only returns results it has not handed out before and, in
+ * practice, came back empty even for messages the account shows as delivered.
+ * `/api/v2/logs` is explicitly repeatable, so the worker reads recent logs and
+ * reconciles any message of ours that is still waiting for an outcome.
+ *
+ * The account is shared with other applications, so results are matched by the
+ * provider message id we stored; anything else is ignored.
  */
-type Report = {
+type LogRow = {
   messageId?: string | number;
   status?: { groupName?: string; name?: string };
 };
@@ -26,39 +29,48 @@ const FAILED = new Set([
   "UNKNOWN",
 ]);
 
-export async function syncDeliveryReports(limit = 100) {
+export async function syncDeliveryReports(limit = 200) {
   const token = process.env.NEXTSMS_API_TOKEN?.trim();
   if (!token) return { checked: 0, updated: 0, skipped: "no-token" };
   const base = (process.env.NEXTSMS_BASE_URL ?? "https://messaging-service.co.tz").replace(
     /\/$/,
     "",
   );
+  const sentSince = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  const response = await fetch(`${base}/api/v2/reports?size=${limit}`, {
+  const response = await fetch(`${base}/api/v2/logs?limit=${limit}&sentSince=${sentSince}`, {
     headers: { authorization: `Bearer ${token}`, accept: "application/json" },
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) return { checked: 0, updated: 0, skipped: `http-${response.status}` };
 
-  const payload = (await response.json().catch(() => ({}))) as { results?: Report[] };
-  const results = Array.isArray(payload.results) ? payload.results : [];
+  const payload = (await response.json().catch(() => ({}))) as { results?: LogRow[] };
+  const rows = Array.isArray(payload.results) ? payload.results : [];
+
+  // Only messages we are still waiting on need reconciling.
+  const pending = await prisma.smsMessage.findMany({
+    where: { provider: "NEXTSMS", status: "SENT" },
+    select: { id: true, providerMessageId: true },
+    take: limit,
+  });
+  const byProviderId = new Map(
+    pending
+      .filter((message) => Boolean(message.providerMessageId))
+      .map((message) => [message.providerMessageId as string, message.id]),
+  );
 
   let updated = 0;
-  for (const report of results) {
-    const providerMessageId = report.messageId === undefined ? "" : String(report.messageId);
-    const group = report.status?.groupName ?? "";
-    const delivered = DELIVERED.has(group);
-    if (!providerMessageId || (!delivered && !FAILED.has(group))) continue;
+  for (const row of rows) {
+    const providerMessageId = row.messageId === undefined ? "" : String(row.messageId);
+    const group = row.status?.groupName ?? "";
+    const id = byProviderId.get(providerMessageId);
+    if (!id) continue;
 
-    const message = await prisma.smsMessage.findFirst({
-      where: { providerMessageId },
-      select: { id: true, status: true },
-    });
-    // Unknown ids are reports for another system; already-delivered rows are final.
-    if (!message || message.status === "DELIVERED") continue;
+    const delivered = DELIVERED.has(group);
+    if (!delivered && !FAILED.has(group)) continue;
 
     await prisma.smsMessage.update({
-      where: { id: message.id },
+      where: { id },
       data: delivered
         ? { status: "DELIVERED", failureReason: null }
         : { status: "FAILED", failureReason: `NextSMS reported ${group}.` },
@@ -66,5 +78,5 @@ export async function syncDeliveryReports(limit = 100) {
     updated += 1;
   }
 
-  return { checked: results.length, updated };
+  return { checked: rows.length, updated };
 }

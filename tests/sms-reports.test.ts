@@ -2,19 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { smsMessage: { findFirst: vi.fn(), update: vi.fn() } },
+  prisma: { smsMessage: { findMany: vi.fn(), update: vi.fn() } },
 }));
 
 import { syncDeliveryReports } from "@/lib/sms-reports";
 import { prisma } from "@/lib/prisma";
 
 const token = "test-nextsms-token";
+const pendingId = "389729191752376950";
 
-function report(messageId: string, groupName: string) {
+function logRow(messageId: string, groupName: string) {
   return { messageId, status: { groupName } };
 }
 
-function mockReports(results: unknown[], status = 200) {
+function mockLogs(results: unknown[], status = 200) {
   const fetchMock = vi.fn().mockResolvedValue(
     new Response(JSON.stringify({ results }), {
       status,
@@ -29,10 +30,9 @@ beforeEach(() => {
   vi.resetAllMocks();
   process.env.NEXTSMS_API_TOKEN = token;
   delete process.env.NEXTSMS_BASE_URL;
-  vi.mocked(prisma.smsMessage.findFirst).mockResolvedValue({
-    id: "sms-1",
-    status: "SENT",
-  } as never);
+  vi.mocked(prisma.smsMessage.findMany).mockResolvedValue([
+    { id: "sms-1", providerMessageId: pendingId },
+  ] as never);
   vi.mocked(prisma.smsMessage.update).mockResolvedValue({} as never);
 });
 
@@ -42,25 +42,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("NextSMS delivery report sync", () => {
+describe("NextSMS delivery state sync", () => {
   it("does nothing without an API token", async () => {
     delete process.env.NEXTSMS_API_TOKEN;
-    const fetchMock = mockReports([]);
+    const fetchMock = mockLogs([]);
     const result = await syncDeliveryReports();
     expect(result).toMatchObject({ checked: 0, updated: 0, skipped: "no-token" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("asks the reports inbox for uncollected results", async () => {
-    const fetchMock = mockReports([]);
+  it("reads recent logs and only considers messages still waiting", async () => {
+    const fetchMock = mockLogs([]);
     await syncDeliveryReports(50);
+
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("https://messaging-service.co.tz/api/v2/reports?size=50");
+    expect(url).toContain("/api/v2/logs?limit=50&sentSince=");
     expect(init.headers).toMatchObject({ authorization: `Bearer ${token}` });
+    expect(prisma.smsMessage.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { provider: "NEXTSMS", status: "SENT" } }),
+    );
   });
 
   it("marks a delivered message DELIVERED", async () => {
-    mockReports([report("389729191752376950", "DELIVERED")]);
+    mockLogs([logRow(pendingId, "DELIVERED")]);
     const result = await syncDeliveryReports();
     expect(result).toMatchObject({ checked: 1, updated: 1 });
     expect(prisma.smsMessage.update).toHaveBeenCalledWith({
@@ -70,7 +74,7 @@ describe("NextSMS delivery report sync", () => {
   });
 
   it("records a terminal failure with the provider status", async () => {
-    mockReports([report("42", "UNDELIVERABLE")]);
+    mockLogs([logRow(pendingId, "UNDELIVERABLE")]);
     await syncDeliveryReports();
     expect(prisma.smsMessage.update).toHaveBeenCalledWith({
       where: { id: "sms-1" },
@@ -78,25 +82,15 @@ describe("NextSMS delivery report sync", () => {
     });
   });
 
-  it("ignores intermediate statuses, unknown ids and final rows", async () => {
-    mockReports([report("1", "PENDING"), report("2", "SENT")]);
-    await syncDeliveryReports();
+  it("ignores intermediate statuses and messages belonging to other systems", async () => {
+    mockLogs([logRow(pendingId, "PENDING"), logRow("someone-else", "DELIVERED")]);
+    const result = await syncDeliveryReports();
+    expect(result.updated).toBe(0);
     expect(prisma.smsMessage.update).not.toHaveBeenCalled();
-
-    vi.mocked(prisma.smsMessage.findFirst).mockResolvedValue(null);
-    mockReports([report("not-ours", "DELIVERED")]);
-    expect((await syncDeliveryReports()).updated).toBe(0);
-
-    vi.mocked(prisma.smsMessage.findFirst).mockResolvedValue({
-      id: "sms-1",
-      status: "DELIVERED",
-    } as never);
-    mockReports([report("3", "DELIVERED")]);
-    expect((await syncDeliveryReports()).updated).toBe(0);
   });
 
   it("reports an HTTP failure without throwing", async () => {
-    mockReports([], 401);
+    mockLogs([], 401);
     await expect(syncDeliveryReports()).resolves.toMatchObject({ skipped: "http-401" });
   });
 });
