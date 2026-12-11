@@ -111,7 +111,12 @@ export async function signInAction(_: ActionState, formData: FormData): Promise<
     });
     await setSessionCookie(token, sessionData.expiresAt);
     if (!user.business.onboardingCompletedAt) destination = "/onboarding";
-  } catch {
+  } catch (error) {
+    // Distinguish a rejected origin from an infrastructure failure; both used to
+    // surface as "temporarily unavailable", which hid configuration mistakes.
+    console.error("Sign-in failed", error);
+    const message = error instanceof Error ? error.message : "";
+    if (message.toLowerCase().includes("blocked")) return { message };
     return { message: "Sign-in is temporarily unavailable. Refresh the page and try again." };
   }
   redirect(destination);
