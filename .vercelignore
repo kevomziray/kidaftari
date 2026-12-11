@@ -1,0 +1,10 @@
+# Never upload local secrets or build artefacts to Vercel.
+.env
+.env.*
+!.env.example
+.vercel
+node_modules
+.next
+scripts
+tsconfig.tsbuildinfo
+*.log

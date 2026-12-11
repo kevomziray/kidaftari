@@ -4,6 +4,41 @@ The app is a Next.js 15 server application with a PostgreSQL database (Supabase)
 worker triggered over HTTP. It needs a long-running Node process — static hosting or plain PHP
 hosting will not run it.
 
+## Current production: Vercel
+
+| Item | Value |
+| --- | --- |
+| Vercel project | `uzauza` (team Uzauza) |
+| Production URL | https://uzauza.vercel.app |
+| Custom domain | https://uzauza.avast.co.tz |
+| Framework / Node | Next.js preset, Node 22.x |
+| Build | `pnpm build` (`prisma generate && next build`) |
+| Environment | set in the Vercel dashboard; `.vercelignore` keeps `.env` out of uploads |
+| Database | Supabase transaction pooler, port 6543, `pgbouncer=true&connection_limit=1` |
+
+**DNS record required at Primezone** (replace the existing `A 185.146.167.204` for this name):
+
+```
+Type:  CNAME
+Name:  uzauza
+Value: 0135de43f7d981dd.vercel-dns-017.com
+```
+
+`cname.vercel-dns.com` also works as a fallback. Until this is done the domain keeps resolving to
+the old shared host and shows 403.
+
+**Deploy:** `vercel deploy --prod --yes` from the project root, or connect the GitHub repository in
+the Vercel dashboard (Settings → Git) so every push to `main` deploys.
+
+**Cron:** Vercel's Hobby plan only permits daily cron runs. Point a free scheduler such as
+cron-job.org at `POST https://uzauza.avast.co.tz/api/cron` every five minutes with
+`Authorization: Bearer <CRON_SECRET>`, or upgrade the project before adding a `vercel.json` cron.
+
+**SMS callback:** set the NextSMS webhook to `https://uzauza.avast.co.tz/api/sms/callback` with the
+same verify token as `NEXTSMS_CALLBACK_TOKEN`.
+
+The sections below describe a self-hosted server, which remains an option instead of Vercel.
+
 ## 1. Server requirements
 
 - Node.js 22 LTS (Node 20.19+ also works; avoid odd-numbered releases)

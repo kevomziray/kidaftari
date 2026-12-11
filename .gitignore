@@ -3,6 +3,7 @@ node_modules
 .next
 .env*
 !.env.example
+.env.local
 *.tsbuildinfo
 *.log
 coverage
