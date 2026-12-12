@@ -1,4 +1,4 @@
-# UZAUZA project instructions
+# KREDOO project instructions
 
 ## Stage completion and synchronization
 

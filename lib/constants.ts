@@ -1,4 +1,4 @@
-export const APP_NAME = "UZAUZA";
+export const APP_NAME = "KREDOO";
 export const APP_TIME_ZONE = "Africa/Dar_es_Salaam";
 export const CURRENCY = "TZS";
 

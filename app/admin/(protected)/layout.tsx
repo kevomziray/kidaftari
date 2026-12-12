@@ -11,7 +11,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <header className="admin-topbar">
         <Link href="/admin" className="brand">
           <span className="brand-mark">U</span>
-          <span>UZAUZA ADMIN</span>
+          <span>KREDOO ADMIN</span>
         </Link>
         <nav className="admin-nav" aria-label="Admin navigation">
           <Link href="/admin">Overview</Link>

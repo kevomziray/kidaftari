@@ -29,7 +29,7 @@ export async function setSessionCookie(token: string, expiresAt: Date) {
     path: "/",
     expires: expiresAt,
   });
-  store.delete("uzauza_business");
+  store.delete("kredoo_business");
 }
 
 export async function getSession() {
@@ -64,5 +64,5 @@ export async function destroySession() {
   await revokeCurrentSession();
   const store = await cookies();
   store.delete(SESSION_COOKIE);
-  store.delete("uzauza_business");
+  store.delete("kredoo_business");
 }

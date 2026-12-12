@@ -11,7 +11,7 @@ export default async function AdminLoginPage() {
       <section className="auth-card">
         <span className="auth-brand">
           <span className="brand-mark">U</span>
-          <span>UZAUZA</span>
+          <span>KREDOO</span>
         </span>
         <h1>Admin sign in</h1>
         <p>Catalogue and platform management. Shop accounts cannot sign in here.</p>

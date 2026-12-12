@@ -29,7 +29,7 @@ async function getToken() {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({
-      appName: process.env.AZAMPAY_APP_NAME ?? "Uzauza",
+      appName: process.env.AZAMPAY_APP_NAME ?? "Kredoo",
       clientId: process.env.AZAMPAY_CLIENT_ID,
       clientSecret: process.env.AZAMPAY_CLIENT_SECRET,
     }),

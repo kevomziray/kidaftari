@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-export const SESSION_COOKIE = "uzauza_session";
+export const SESSION_COOKIE = "kredoo_session";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 export const SESSION_IDLE_SECONDS = 60 * 60 * 24;
 export const isSessionToken = (token: string) => /^[A-Za-z0-9_-]{43}$/.test(token);

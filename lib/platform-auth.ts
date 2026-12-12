@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 
-export const ADMIN_SESSION_COOKIE = "uzauza_admin";
+export const ADMIN_SESSION_COOKIE = "kredoo_admin";
 /** Short-lived because this identity can change the catalogue for every shop. */
 export const ADMIN_SESSION_SECONDS = 60 * 60 * 8;
 

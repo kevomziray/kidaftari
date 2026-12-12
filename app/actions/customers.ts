@@ -96,7 +96,7 @@ export async function createCustomerAction(
       const result = await tx.customer.create({
         data: {
           businessId: actor.business.id,
-          customerNumber: `UZ-${String(sequence).padStart(6, "0")}`,
+          customerNumber: `KR-${String(sequence).padStart(6, "0")}`,
           fullName: parsed.data.fullName,
           phone: normalized.phone,
           normalizedPhone: normalized.phone,

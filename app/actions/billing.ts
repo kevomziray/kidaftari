@@ -87,7 +87,7 @@ export async function startSubscriptionAction(formData: FormData) {
     plan,
     amountTzs: cycle === "ANNUAL" ? PLANS[plan].priceAnnualTzs : PLANS[plan].priceTzs,
     phone,
-    description: `Uzauza ${PLANS[plan].name} subscription`,
+    description: `Kredoo ${PLANS[plan].name} subscription`,
   });
 
   revalidatePath("/billing");
@@ -111,7 +111,7 @@ export async function startTopupAction(formData: FormData) {
     credits: pack.credits,
     amountTzs: pack.amountTzs,
     phone,
-    description: `Uzauza ${pack.credits} SMS credits`,
+    description: `Kredoo ${pack.credits} SMS credits`,
   });
 
   revalidatePath("/billing");

@@ -2415,3 +2415,18 @@ button:disabled {
   outline: 2px solid #f7b21c;
   outline-offset: 1px;
 }
+
+/* Landing language switch */
+.landing-lang {
+  padding: 8px 12px;
+  color: #103e4d;
+  background: #fff;
+  border: 1px solid #9fc3cf;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.landing-lang:hover {
+  background: #eef4f6;
+}

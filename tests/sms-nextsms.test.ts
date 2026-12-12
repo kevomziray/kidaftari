@@ -22,7 +22,7 @@ function textResponse(body: string, status = 200) {
 beforeEach(() => {
   process.env.SMS_PROVIDER = "nextsms";
   process.env.NEXTSMS_API_TOKEN = token;
-  process.env.NEXTSMS_SENDER_ID = "UZAUZA";
+  process.env.NEXTSMS_SENDER_ID = "KREDOO";
   delete process.env.NEXTSMS_BASE_URL;
 });
 
@@ -41,8 +41,8 @@ describe("NextSMS provider", () => {
 
     const result = await getSmsProvider().send({
       to: "+255745114431",
-      body: "Hello from UZAUZA",
-      senderId: "UZAUZA",
+      body: "Hello from KREDOO",
+      senderId: "KREDOO",
       clientReference: "reminder 123/abc",
     });
 
@@ -57,9 +57,9 @@ describe("NextSMS provider", () => {
     });
     const body = JSON.parse(String(init.body));
     expect(body).toMatchObject({
-      from: "UZAUZA",
+      from: "KREDOO",
       to: ["255745114431"],
-      text: "Hello from UZAUZA",
+      text: "Hello from KREDOO",
     });
     expect(body.reference).toBe("reminder123abc");
   });

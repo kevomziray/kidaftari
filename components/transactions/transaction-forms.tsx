@@ -388,7 +388,7 @@ export function PaymentForm({
       </label>
       <input type="hidden" name="submissionId" value={id} />
       <p className="notice">
-        When a valid mobile number exists, UZAUZA queues a payment confirmation SMS automatically.
+        When a valid mobile number exists, KREDOO queues a payment confirmation SMS automatically.
       </p>
       <div className="form-actions">
         <FormSubmitButton pendingLabel="Recording payment…">Record payment</FormSubmitButton>

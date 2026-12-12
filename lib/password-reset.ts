@@ -67,7 +67,7 @@ export async function requestPasswordReset(identifier: string) {
 
   await getSmsProvider().send({
     to: user.phone,
-    body: `UZAUZA: your password reset code is ${code}. It expires in 10 minutes. If you did not ask for this, ignore it.`,
+    body: `KREDOO: your password reset code is ${code}. It expires in 10 minutes. If you did not ask for this, ignore it.`,
     senderId: process.env.SMS_SENDER_ID ?? null,
     clientReference: `reset-${user.id}`,
   });

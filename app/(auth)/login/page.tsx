@@ -14,7 +14,7 @@ export default async function LoginPage({
   return (
     <>
       <h1>Welcome back</h1>
-      <p>Sign in to your UZAUZA credit notebook.</p>
+      <p>Sign in to your KREDOO credit notebook.</p>
       {reset ? (
         <FlashMessage message="Password updated. Sign in with your new password." tone="success" />
       ) : null}

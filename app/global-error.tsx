@@ -9,7 +9,7 @@ export default function GlobalError({ reset }: { reset: () => void }) {
       <body>
         <main className="auth-layout">
           <ErrorState
-            title="UZAUZA needs another try"
+            title="KREDOO needs another try"
             description="We could not load the application safely. Please try again."
             onRetry={reset}
           />

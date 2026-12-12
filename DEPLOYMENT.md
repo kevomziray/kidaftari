@@ -1,4 +1,4 @@
-# Deploying UZAUZA to https://uzauza.avast.co.tz
+# Deploying KREDOO to https://kredoo.avast.co.tz
 
 The app is a Next.js 15 server application with a PostgreSQL database (Supabase) and a background
 worker triggered over HTTP. It needs a long-running Node process — static hosting or plain PHP
@@ -8,9 +8,9 @@ hosting will not run it.
 
 | Item             | Value                                                                       |
 | ---------------- | --------------------------------------------------------------------------- |
-| Vercel project   | `uzauza` (team Uzauza)                                                      |
-| Production URL   | https://uzauza.vercel.app                                                   |
-| Custom domain    | https://uzauza.avast.co.tz                                                  |
+| Vercel project   | `kredoo` (team Kredoo)                                                      |
+| Production URL   | https://kredoo.vercel.app                                                   |
+| Custom domain    | https://kredoo.avast.co.tz                                                  |
 | Framework / Node | Next.js preset, Node 22.x                                                   |
 | Build            | `pnpm build` (`prisma generate && next build`)                              |
 | Environment      | set in the Vercel dashboard; `.vercelignore` keeps `.env` out of uploads    |
@@ -20,7 +20,7 @@ hosting will not run it.
 
 ```
 Type:  CNAME
-Name:  uzauza
+Name:  kredoo
 Value: 0135de43f7d981dd.vercel-dns-017.com
 ```
 
@@ -31,12 +31,12 @@ the old shared host and shows 403.
 the Vercel dashboard (Settings → Git) so every push to `main` deploys.
 
 **Cron:** `vercel.json` registers `/api/cron` daily at 05:00 on the free plan. For five-minute runs,
-either point cron-job.org at `POST https://uzauza.avast.co.tz/api/cron` with
+either point cron-job.org at `POST https://kredoo.avast.co.tz/api/cron` with
 `Authorization: Bearer <CRON_SECRET>`, or upgrade the project and change the schedule to `*/5 * * * *`.
 
 **SMS delivery state:** the worker reads `GET /api/v2/logs` on every run and reconciles any
 message still marked `SENT`, so no webhook is required. Setting the NextSMS webhook to
-`https://uzauza.avast.co.tz/api/sms/callback` remains optional; it gives instant updates instead of
+`https://kredoo.avast.co.tz/api/sms/callback` remains optional; it gives instant updates instead of
 waiting for the next run. If you enable it, use the same token as `NEXTSMS_CALLBACK_TOKEN`.
 
 The sections below describe a self-hosted server, which remains an option instead of Vercel.
@@ -56,7 +56,7 @@ Create `.env` on the server — never commit it:
 DATABASE_URL="postgresql://postgres.<ref>:<password>@aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require"
 AUTH_SECRET="<at least 32 random characters>"
 CRON_SECRET="<at least 32 random characters>"
-APP_ORIGIN="https://uzauza.avast.co.tz"
+APP_ORIGIN="https://kredoo.avast.co.tz"
 SMS_PROVIDER="nextsms"
 SMS_SENDER_ID="MICHANGO"
 NEXTSMS_API_TOKEN="<NextSMS API key>"
@@ -104,10 +104,10 @@ that has already been applied; add a new one.
 ```nginx
 server {
     listen 443 ssl http2;
-    server_name uzauza.avast.co.tz;
+    server_name kredoo.avast.co.tz;
 
-    ssl_certificate     /etc/letsencrypt/live/uzauza.avast.co.tz/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/uzauza.avast.co.tz/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/kredoo.avast.co.tz/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/kredoo.avast.co.tz/privkey.pem;
 
     client_max_body_size 2m;
 
@@ -124,7 +124,7 @@ server {
 
 server {
     listen 80;
-    server_name uzauza.avast.co.tz;
+    server_name kredoo.avast.co.tz;
     return 301 https://$host$request_uri;
 }
 ```
@@ -138,7 +138,7 @@ Queued reminders and SMS only move when something calls the worker. Run it every
 
 ```cron
 */5 * * * * curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" \
-  https://uzauza.avast.co.tz/api/cron >/dev/null
+  https://kredoo.avast.co.tz/api/cron >/dev/null
 ```
 
 The endpoint returns `{"ok":true,"queued":…,"sent":…,"failed":…}` and refuses to run without the
@@ -148,7 +148,7 @@ secret.
 
 In the NextSMS dashboard: **Customer Profile → Customization → Webhooks**.
 
-- Delivery Callback URL: `https://uzauza.avast.co.tz/api/sms/callback`
+- Delivery Callback URL: `https://kredoo.avast.co.tz/api/sms/callback`
 - Verify Token: the same value as `NEXTSMS_CALLBACK_TOKEN`
 
 The endpoint verifies the token in constant time and moves each message from `SENT` to `DELIVERED`
@@ -167,11 +167,11 @@ data loss.
 
 ## 9. First-deploy checklist
 
-- [ ] DNS for `uzauza.avast.co.tz` points at the server
+- [ ] DNS for `kredoo.avast.co.tz` points at the server
 - [ ] `.env` present with real values; `APP_ORIGIN` matches the public origin exactly
 - [ ] `pnpm db:deploy` succeeded and `pnpm db:verify` is not required against production data
 - [ ] `pnpm build` succeeded on the server
-- [ ] `https://uzauza.avast.co.tz/api/health` returns `ok`
+- [ ] `https://kredoo.avast.co.tz/api/health` returns `ok`
 - [ ] Sign-in works and the cookie is `Secure`
 - [ ] Cron calls `/api/cron` and returns `ok`
 - [ ] NextSMS webhook configured; a test send reaches `DELIVERED`

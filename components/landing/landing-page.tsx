@@ -1,123 +1,260 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { PLANS } from "@/lib/plans";
 
-const steps = [
-  {
-    number: "01",
-    title: "Add Customer",
-    text: "Save a customer name and mobile number in seconds.",
+type Lang = "sw" | "en";
+
+const copy = {
+  sw: {
+    nav: { pricing: "Bei", signIn: "Ingia", start: "Anza Bure" },
+    hero: {
+      eyebrow: "DAFTARI LA DENI LA KIDIJITALI",
+      rest: "— Daftari Lako la Deni la Kidijitali",
+      description: "Andika deni, fuatilia salio na uwakumbushe wateja kwa SMS kiotomatiki.",
+      primary: "Anza Bure",
+      secondary: "Ona Inavyofanya Kazi",
+      note: "Rahisi kwa kila duka. Imeundwa kwa Tanzania.",
+    },
+    visual: {
+      date: "Leo",
+      label: "Wateja wanakudai",
+      sub: "wateja 12 wenye deni",
+      actions: ["+ Ongeza mteja", "+ Andika deni", "+ Rekodi malipo"],
+      rows: [
+        { name: "Neema Juma", note: "Inadaiwa leo", amount: "TZS 85,000" },
+        { name: "Safari Stores", note: "Imechelewa", amount: "TZS 240,000" },
+        { name: "Juma K.", note: "Inakaribia", amount: "TZS 35,000" },
+      ],
+    },
+    trust: [
+      "Bila maneno ya uhasibu",
+      "Imeundwa kwa simu",
+      "Kiasi kwa TZS",
+      "Kwa ajili ya Tanzania",
+    ],
+    steps: {
+      eyebrow: "INAVYOFANYA KAZI",
+      title: "Hatua tano rahisi. Bila uhasibu mgumu.",
+      intro: "Kuanzia deni la kwanza hadi malipo ya mwisho, KREDOO huweka mambo muhimu wazi.",
+      items: [
+        {
+          title: "Ongeza Mteja",
+          text: "Hifadhi jina na namba ya simu ya mteja kwa sekunde chache.",
+        },
+        { title: "Andika Deni", text: "Andika alichokichukua na tarehe ya kulipa." },
+        { title: "Fuatilia Salio", text: "Ona kila wakati kiasi kamili anachodaiwa kila mteja." },
+        {
+          title: "Tuma Kikumbusho Kiotomatiki",
+          text: "Wakumbushe wateja kwa heshima salio linapofika.",
+        },
+        { title: "Rekodi Malipo", text: "Rekodi malipo na salio libaki sahihi." },
+      ],
+    },
+    pricing: {
+      eyebrow: "BEI",
+      title: "Anza bure. Panda daraja duka lako linapokua.",
+      intro:
+        "Kila mpango unajumuisha daftari la deni, vikumbusho vya kiotomatiki na ripoti za uwasilishaji. Hakuna ada ya kuanzisha, hakuna kamisheni kwa mauzo yako.",
+      customers: (limit: number | null) =>
+        limit === null ? "Wateja bila kikomo" : `Wateja hadi ${limit}`,
+      sms: (count: number) =>
+        count === 0 ? "SMS 5 za majaribio mwanzoni" : `SMS ${count} kwa mwezi`,
+      featureOne: "Daftari la deni lenye vitu na bei",
+      featureTwo: "Vikumbusho vya kiotomatiki na ripoti",
+      ctaFree: "Anza bure",
+      ctaPlan: (name: string) => `Chagua ${name}`,
+      annual: (price: string) => `au ${price} kwa mwaka — miezi miwili bure`,
+      note: "SMS za ziada: TZS 25 kila moja, zinauzwa kwa pakiti za 100 au 500. Bei zote kwa TZS. Bei zako na kumbukumbu za wateja hazionekani kwa biashara nyingine.",
+    },
+    cta: {
+      eyebrow: "TAYARI UKO TAYARI?",
+      title: "Jua anayedaiwa na wewe, na kiasi gani.",
+      body: "Anza daftari lako la deni la kidijitali leo.",
+      button: "Anza Bure",
+    },
+    footer: { tagline: "Daftari Lako la Deni la Kidijitali" },
+    switchLabel: "English",
+    switchAria: "Badilisha lugha kuwa Kiingereza",
   },
-  { number: "02", title: "Record Credit", text: "Write down what they took and when it is due." },
-  { number: "03", title: "Track Balance", text: "Always see the exact amount each customer owes." },
-  {
-    number: "04",
-    title: "Send Automatic Reminder",
-    text: "Remind customers politely when a balance is due.",
+  en: {
+    nav: { pricing: "Pricing", signIn: "Sign in", start: "Start Free" },
+    hero: {
+      eyebrow: "YOUR DIGITAL CREDIT NOTEBOOK",
+      rest: "— Your Digital Credit Notebook",
+      description: "Record credit, track balances and automatically remind customers to pay.",
+      primary: "Start Free",
+      secondary: "See How It Works",
+      note: "Simple enough for every shop. Built for Tanzania.",
+    },
+    visual: {
+      date: "Today",
+      label: "Customers owe you",
+      sub: "12 customers with active credit",
+      actions: ["+ Add customer", "+ Record credit", "+ Record payment"],
+      rows: [
+        { name: "Neema Juma", note: "Due today", amount: "TZS 85,000" },
+        { name: "Safari Stores", note: "Overdue", amount: "TZS 240,000" },
+        { name: "Juma K.", note: "Due soon", amount: "TZS 35,000" },
+      ],
+    },
+    trust: ["No accounting jargon", "Made for mobile", "Amounts in TZS", "Designed for Tanzania"],
+    steps: {
+      eyebrow: "HOW IT WORKS",
+      title: "Five simple steps. No complicated bookkeeping.",
+      intro:
+        "From the first credit sale to the final payment, KREDOO keeps the important things clear.",
+      items: [
+        { title: "Add Customer", text: "Save a customer name and mobile number in seconds." },
+        { title: "Record Credit", text: "Write down what they took and when it is due." },
+        { title: "Track Balance", text: "Always see the exact amount each customer owes." },
+        {
+          title: "Send Automatic Reminder",
+          text: "Remind customers politely when a balance is due.",
+        },
+        { title: "Record Payment", text: "Record payment and keep the balance up to date." },
+      ],
+    },
+    pricing: {
+      eyebrow: "PRICING",
+      title: "Start free. Upgrade when your shop grows.",
+      intro:
+        "Every plan includes the itemised credit notebook, automatic reminders and delivery reports. No setup fee, no commission on your sales.",
+      customers: (limit: number | null) =>
+        limit === null ? "Unlimited customers" : `Up to ${limit} customers`,
+      sms: (count: number) =>
+        count === 0 ? "5 trial SMS to start" : `${count} SMS included each month`,
+      featureOne: "Itemised credit with prices",
+      featureTwo: "Automatic reminders and delivery reports",
+      ctaFree: "Start free",
+      ctaPlan: (name: string) => `Choose ${name}`,
+      annual: (price: string) => `or ${price} a year — two months free`,
+      note: "Extra SMS: TZS 25 each, sold in bundles of 100 or 500. Prices in TZS. Your prices and customer records are never visible to any other business.",
+    },
+    cta: {
+      eyebrow: "READY WHEN YOU ARE",
+      title: "Know who owes you, and how much.",
+      body: "Start your digital credit notebook today.",
+      button: "Start Free",
+    },
+    footer: { tagline: "Your Digital Credit Notebook" },
+    switchLabel: "Kiswahili",
+    switchAria: "Badilisha lugha kuwa Kiswahili",
   },
-  {
-    number: "05",
-    title: "Record Payment",
-    text: "Record payment and keep the balance up to date.",
-  },
-];
+} as const;
+
+const STORAGE_KEY = "kredoo_landing_lang";
+
+function tzs(value: number) {
+  return `TZS ${value.toLocaleString("en-TZ")}`;
+}
 
 export function LandingPage() {
+  const [lang, setLang] = useState<Lang>("sw");
+  const t = copy[lang];
+
+  // Swahili is the default; a visitor's earlier choice is remembered.
+  useEffect(() => {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (saved === "en" || saved === "sw") setLang(saved);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    window.localStorage.setItem(STORAGE_KEY, lang);
+  }, [lang]);
+
   return (
     <main className="landing-page">
       <nav className="landing-nav" aria-label="Primary navigation">
         <Link href="/" className="landing-brand">
-          <span className="brand-mark">U</span>
-          <span>UZAUZA</span>
+          <span className="brand-mark">K</span>
+          <span>KREDOO</span>
         </Link>
         <div className="landing-nav-actions">
+          <button
+            type="button"
+            className="landing-lang"
+            onClick={() => setLang(lang === "sw" ? "en" : "sw")}
+            aria-label={t.switchAria}
+          >
+            {t.switchLabel}
+          </button>
           <Link className="landing-login" href="#pricing">
-            Pricing
+            {t.nav.pricing}
           </Link>
           <Link className="landing-login" href="/login">
-            Sign in
+            {t.nav.signIn}
           </Link>
           <Link className="btn-primary" href="/register">
-            Start Free
+            {t.nav.start}
           </Link>
         </div>
       </nav>
 
       <section className="landing-hero">
         <div className="hero-copy">
-          <p className="eyebrow">YOUR DIGITAL CREDIT NOTEBOOK</p>
+          <p className="eyebrow">{t.hero.eyebrow}</p>
           <h1>
-            <span className="hero-brand">UZAUZA</span> — <span>Your Digital Credit Notebook</span>
+            <span className="hero-brand">KREDOO</span> {t.hero.rest}
           </h1>
-          <p className="hero-description">
-            Record credit, track balances and automatically remind customers to pay.
-          </p>
+          <p className="hero-description">{t.hero.description}</p>
           <div className="hero-actions">
             <Link className="btn-primary hero-primary" href="/register">
-              Start Free <span aria-hidden="true">→</span>
+              {t.hero.primary} <span aria-hidden="true">→</span>
             </Link>
             <Link className="btn-secondary hero-secondary" href="#how-it-works">
-              See How It Works
+              {t.hero.secondary}
             </Link>
           </div>
-          <p className="hero-note">Simple enough for every shop. Built for Tanzania.</p>
+          <p className="hero-note">{t.hero.note}</p>
         </div>
-        <div className="hero-visual" aria-label="Example UZAUZA dashboard">
+        <div className="hero-visual" aria-label="KREDOO dashboard example">
           <div className="visual-top">
             <span className="visual-brand">
-              <i>U</i> UZAUZA
+              <i>K</i> KREDOO
             </span>
-            <span className="visual-date">Today</span>
+            <span className="visual-date">{t.visual.date}</span>
           </div>
           <div className="visual-balance">
-            <span>Customers owe you</span>
+            <span>{t.visual.label}</span>
             <strong>TZS 1,245,000</strong>
-            <small>12 customers with active credit</small>
+            <small>{t.visual.sub}</small>
           </div>
           <div className="visual-actions">
-            <span>+ Add customer</span>
-            <span>+ Record credit</span>
-            <span>+ Record payment</span>
+            {t.visual.actions.map((action) => (
+              <span key={action}>{action}</span>
+            ))}
           </div>
           <div className="visual-list">
-            <div>
-              <b>Neema Juma</b>
-              <small>Due today</small>
-              <strong>TZS 85,000</strong>
-            </div>
-            <div>
-              <b>Safari Stores</b>
-              <small>Overdue</small>
-              <strong>TZS 240,000</strong>
-            </div>
-            <div>
-              <b>Juma K.</b>
-              <small>Due soon</small>
-              <strong>TZS 35,000</strong>
-            </div>
+            {t.visual.rows.map((row) => (
+              <div key={row.name}>
+                <b>{row.name}</b>
+                <small>{row.note}</small>
+                <strong>{row.amount}</strong>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
       <section className="landing-trust">
-        <span>No accounting jargon</span>
-        <span>Made for mobile</span>
-        <span>Amounts in TZS</span>
-        <span>Designed for Tanzania</span>
+        {t.trust.map((item) => (
+          <span key={item}>{item}</span>
+        ))}
       </section>
 
       <section className="steps-section" id="how-it-works">
         <div className="section-intro">
-          <p className="eyebrow">HOW IT WORKS</p>
-          <h2>Five simple steps. No complicated bookkeeping.</h2>
-          <p>
-            From the first credit sale to the final payment, UZAUZA keeps the important things
-            clear.
-          </p>
+          <p className="eyebrow">{t.steps.eyebrow}</p>
+          <h2>{t.steps.title}</h2>
+          <p>{t.steps.intro}</p>
         </div>
         <ol className="steps-grid">
-          {steps.map((step) => (
-            <li key={step.number}>
-              <span>{step.number}</span>
+          {t.steps.items.map((step, index) => (
+            <li key={step.title}>
+              <span>{String(index + 1).padStart(2, "0")}</span>
               <h3>{step.title}</h3>
               <p>{step.text}</p>
             </li>
@@ -127,12 +264,9 @@ export function LandingPage() {
 
       <section className="pricing-section" id="pricing">
         <div className="section-intro">
-          <p className="eyebrow">PRICING</p>
-          <h2>Start free. Upgrade when your shop grows.</h2>
-          <p>
-            Every plan includes the itemised credit notebook, automatic reminders and delivery
-            reports. No setup fee, no commission on your sales.
-          </p>
+          <p className="eyebrow">{t.pricing.eyebrow}</p>
+          <h2>{t.pricing.title}</h2>
+          <p>{t.pricing.intro}</p>
         </div>
         <div className="pricing-grid">
           {Object.values(PLANS).map((plan) => (
@@ -140,63 +274,50 @@ export function LandingPage() {
               className={plan.id === "STARTER" ? "pricing-card pricing-featured" : "pricing-card"}
               key={plan.id}
             >
-              {plan.id === "STARTER" ? <span className="pricing-tag">Most popular</span> : null}
               <h3>{plan.name}</h3>
               <strong>
-                {plan.priceTzs === 0 ? "Free" : `TZS ${plan.priceTzs.toLocaleString("en-TZ")}`}
-                {plan.priceTzs === 0 ? null : <small>/month</small>}
+                {plan.priceTzs === 0 ? (lang === "sw" ? "Bure" : "Free") : tzs(plan.priceTzs)}
+                {plan.priceTzs === 0 ? null : <small>{lang === "sw" ? "/mwezi" : "/month"}</small>}
               </strong>
               {plan.priceAnnualTzs ? (
-                <p className="pricing-annual">
-                  or {`TZS ${plan.priceAnnualTzs.toLocaleString("en-TZ")}`} a year — two months free
-                </p>
+                <p className="pricing-annual">{t.pricing.annual(tzs(plan.priceAnnualTzs))}</p>
               ) : null}
               <ul>
-                <li>
-                  {plan.customerLimit === null
-                    ? "Unlimited customers"
-                    : `Up to ${plan.customerLimit} customers`}
-                </li>
-                <li>
-                  {plan.id === "FREE"
-                    ? "5 trial SMS to start"
-                    : `${plan.smsIncluded} SMS included each month`}
-                </li>
-                <li>Itemised credit, payments and statements</li>
-                <li>Automatic reminders and delivery reports</li>
+                <li>{t.pricing.customers(plan.customerLimit)}</li>
+                <li>{t.pricing.sms(plan.smsIncluded)}</li>
+                <li>{t.pricing.featureOne}</li>
+                <li>{t.pricing.featureTwo}</li>
               </ul>
               <Link
                 className={plan.id === "STARTER" ? "btn-primary" : "btn-secondary"}
                 href="/register"
               >
-                {plan.priceTzs === 0 ? "Start free" : `Choose ${plan.name}`}
+                {plan.priceTzs === 0 ? t.pricing.ctaFree : t.pricing.ctaPlan(plan.name)}
               </Link>
             </article>
           ))}
         </div>
-        <p className="pricing-note">
-          Extra SMS: TZS 25 each, sold in bundles of 100 or 500. Prices in TZS. Your prices and
-          customer records are never visible to any other business.
-        </p>
+        <p className="pricing-note">{t.pricing.note}</p>
       </section>
+
       <section className="landing-cta">
         <div>
-          <p className="eyebrow">READY WHEN YOU ARE</p>
-          <h2>Know who owes you, and how much.</h2>
-          <p>Start your digital credit notebook today.</p>
+          <p className="eyebrow">{t.cta.eyebrow}</p>
+          <h2>{t.cta.title}</h2>
+          <p>{t.cta.body}</p>
         </div>
         <Link className="btn-primary" href="/register">
-          Start Free <span aria-hidden="true">→</span>
+          {t.cta.button} <span aria-hidden="true">→</span>
         </Link>
       </section>
 
       <footer className="landing-footer">
         <Link href="/" className="landing-brand">
-          <span className="brand-mark">U</span>
-          <span>UZAUZA</span>
+          <span className="brand-mark">K</span>
+          <span>KREDOO</span>
         </Link>
-        <p>Your Digital Credit Notebook</p>
-        <span>© {new Date().getFullYear()} UZAUZA</span>
+        <p>{t.footer.tagline}</p>
+        <span>© {new Date().getFullYear()} KREDOO</span>
       </footer>
     </main>
   );

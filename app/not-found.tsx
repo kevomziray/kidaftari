@@ -10,7 +10,7 @@ export default function NotFound() {
         <h1>Page not found</h1>
         <p>The page you are looking for does not exist or may have moved.</p>
         <Link className="btn-primary" href="/">
-          Go to UZAUZA home
+          Go to KREDOO home
         </Link>
       </section>
     </main>

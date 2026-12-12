@@ -65,7 +65,7 @@ export default async function CustomerStatementPage({
         ))}
       </div>
       <p className="row-subtitle" style={{ marginTop: "24px" }}>
-        This statement is generated from UZAUZA&apos;s immutable transaction record.
+        This statement is generated from KREDOO&apos;s immutable transaction record.
       </p>
     </section>
   );
