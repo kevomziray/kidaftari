@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { formatDate, formatTzs } from "@/lib/formatters";
 import { getDashboardData } from "@/lib/customer-data";
+import { PLANS } from "@/lib/plans";
 import { requireActor } from "@/lib/tenant";
 
 export default async function DashboardPage() {
@@ -19,6 +20,24 @@ export default async function DashboardPage() {
         description="Here is your credit notebook today."
       />
       {welcome ? <p>{welcome}</p> : null}
+      {actor.business.plan !== "ENTERPRISE" ? (
+        <section className="plan-banner" aria-label="Your plan">
+          <div>
+            <strong>{PLANS[actor.business.plan].name} plan</strong>
+            <span>
+              {PLANS[actor.business.plan].customerLimit === null
+                ? "Unlimited customers"
+                : `Up to ${PLANS[actor.business.plan].customerLimit} customers`}
+              {" · "}
+              {actor.business.smsCredits} SMS credit{actor.business.smsCredits === 1 ? "" : "s"}{" "}
+              left
+            </span>
+          </div>
+          <Link className="btn-secondary" href="/billing">
+            Upgrade or top up
+          </Link>
+        </section>
+      ) : null}
       <section className="balance-hero" aria-label="Outstanding customer balance">
         <span>Customers owe you</span>
         <strong>{formatTzs(data.outstandingTzs)}</strong>

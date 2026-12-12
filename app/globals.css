@@ -2335,3 +2335,42 @@ button:disabled {
   font-size: 13px;
   font-weight: 700;
 }
+
+/* Plan prompt on the dashboard */
+.plan-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  background: #effbf6;
+  border: 1px solid #bbf7d0;
+  border-radius: 14px;
+}
+.plan-banner div {
+  display: grid;
+  gap: 3px;
+}
+.plan-banner strong {
+  color: #07553a;
+  font-size: 15px;
+}
+.plan-banner span {
+  color: #476257;
+  font-size: 13px;
+}
+.billing-cycle {
+  padding: 4px;
+  background: #f1f5f3;
+  border-radius: 999px;
+}
+.billing-cycle .filter-pill {
+  border: 0;
+  background: transparent;
+}
+.billing-cycle .filter-pill.active {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.12);
+}

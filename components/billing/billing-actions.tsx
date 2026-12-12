@@ -40,7 +40,7 @@ export function BillingActions({
           className={cycle === "ANNUAL" ? "filter-pill active" : "filter-pill"}
           onClick={() => setCycle("ANNUAL")}
         >
-          Pay yearly · 2 months free
+          Pay yearly · save 17%
         </button>
       </div>
 
