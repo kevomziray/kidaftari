@@ -46,7 +46,7 @@ export function LandingPage() {
         <div className="hero-copy">
           <p className="eyebrow">YOUR DIGITAL CREDIT NOTEBOOK</p>
           <h1>
-            UZAUZA — <span>Your Digital Credit Notebook</span>
+            <span className="hero-brand">UZAUZA</span> — <span>Your Digital Credit Notebook</span>
           </h1>
           <p className="hero-description">
             Record credit, track balances and automatically remind customers to pay.

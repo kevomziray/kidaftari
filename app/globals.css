@@ -856,6 +856,9 @@ button:disabled {
   line-height: 1.04;
   letter-spacing: -0.065em;
 }
+.hero-copy h1 .hero-brand {
+  color: #f7b21c;
+}
 .hero-copy h1 span {
   color: #103e4d;
 }
@@ -929,6 +932,7 @@ button:disabled {
   font-weight: 700;
 }
 .visual-balance strong {
+  color: #f7b21c;
   font-size: clamp(25px, 3.2vw, 34px);
   letter-spacing: -0.05em;
 }
@@ -1057,7 +1061,7 @@ button:disabled {
   border-radius: 20px;
 }
 .landing-cta h2 {
-  color: #fff;
+  color: #f7b21c;
 }
 .landing-cta .eyebrow,
 .landing-cta p {
