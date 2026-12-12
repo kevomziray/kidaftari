@@ -1,0 +1,152 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    business: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    billingPayment: { findUnique: vi.fn(), update: vi.fn() },
+    customer: { count: vi.fn() },
+    smsMessage: { count: vi.fn() },
+    $transaction: vi.fn(),
+  },
+}));
+
+import {
+  applyPaidBilling,
+  consumeSmsCredit,
+  customerAllowance,
+  ensureMonthlyCredits,
+  PLANS,
+  SMS_UNIT_PRICE_TZS,
+} from "@/lib/billing";
+import { prisma } from "@/lib/prisma";
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(prisma.$transaction).mockImplementation((async (callback: (tx: unknown) => unknown) =>
+    callback(prisma)) as never);
+});
+
+describe("plan definitions", () => {
+  it("matches the published limits and prices", () => {
+    expect(PLANS.FREE).toMatchObject({ priceTzs: 0, customerLimit: 30, smsIncluded: 10 });
+    expect(PLANS.STARTER).toMatchObject({ priceTzs: 5000, customerLimit: 300, smsIncluded: 100 });
+    expect(PLANS.PRO).toMatchObject({ priceTzs: 15000, customerLimit: null, smsIncluded: 500 });
+    expect(SMS_UNIT_PRICE_TZS).toBe(25);
+  });
+});
+
+describe("customer allowance", () => {
+  it("blocks new customers at the free limit", async () => {
+    vi.mocked(prisma.customer.count).mockResolvedValue(30);
+    await expect(customerAllowance("b1", "FREE")).resolves.toEqual({
+      used: 30,
+      limit: 30,
+      allowed: false,
+    });
+  });
+
+  it("allows more below the limit and unlimited on Pro", async () => {
+    vi.mocked(prisma.customer.count).mockResolvedValue(12);
+    await expect(customerAllowance("b1", "FREE")).resolves.toMatchObject({ allowed: true });
+    vi.mocked(prisma.customer.count).mockResolvedValue(5_000);
+    await expect(customerAllowance("b1", "PRO")).resolves.toMatchObject({ allowed: true });
+  });
+});
+
+describe("SMS credits", () => {
+  it("spends a credit only when the wallet has one", async () => {
+    vi.mocked(prisma.business.updateMany).mockResolvedValue({ count: 1 } as never);
+    await expect(consumeSmsCredit(prisma as never, "b1")).resolves.toBe(true);
+    vi.mocked(prisma.business.updateMany).mockResolvedValue({ count: 0 } as never);
+    await expect(consumeSmsCredit(prisma as never, "b1")).resolves.toBe(false);
+    expect(prisma.business.updateMany).toHaveBeenCalledWith({
+      where: { id: "b1", smsCredits: { gt: 0 } },
+      data: { smsCredits: { decrement: 1 } },
+    });
+  });
+
+  it("grants the monthly allowance once 30 days have passed", async () => {
+    const longAgo = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
+    vi.mocked(prisma.business.findUnique).mockResolvedValue({
+      plan: "STARTER",
+      smsCredits: 3,
+      creditsRenewedAt: longAgo,
+    } as never);
+    vi.mocked(prisma.business.update).mockResolvedValue({} as never);
+
+    await ensureMonthlyCredits("b1");
+    expect(prisma.business.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ smsCredits: 103 }) }),
+    );
+  });
+
+  it("does not grant twice inside the month", async () => {
+    vi.mocked(prisma.business.findUnique).mockResolvedValue({
+      plan: "STARTER",
+      smsCredits: 3,
+      creditsRenewedAt: new Date(),
+    } as never);
+    await ensureMonthlyCredits("b1");
+    expect(prisma.business.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("applying a paid billing record", () => {
+  it("upgrades the plan and grants the included credits", async () => {
+    vi.mocked(prisma.billingPayment.findUnique).mockResolvedValue({
+      id: "pay-1",
+      businessId: "b1",
+      purpose: "SUBSCRIPTION",
+      plan: "STARTER",
+      credits: null,
+      status: "PENDING",
+    } as never);
+    vi.mocked(prisma.billingPayment.update).mockResolvedValue({} as never);
+    vi.mocked(prisma.business.update).mockResolvedValue({} as never);
+
+    await applyPaidBilling("pay-1");
+
+    expect(prisma.billingPayment.update).toHaveBeenCalledWith({
+      where: { id: "pay-1" },
+      data: { status: "PAID", paidAt: expect.any(Date) },
+    });
+    expect(prisma.business.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          plan: "STARTER",
+          smsCredits: { increment: 100 },
+        }),
+      }),
+    );
+  });
+
+  it("adds top-up credits without changing the plan", async () => {
+    vi.mocked(prisma.billingPayment.findUnique).mockResolvedValue({
+      id: "pay-2",
+      businessId: "b1",
+      purpose: "SMS_TOPUP",
+      plan: null,
+      credits: 100,
+      status: "PENDING",
+    } as never);
+    vi.mocked(prisma.billingPayment.update).mockResolvedValue({} as never);
+    vi.mocked(prisma.business.update).mockResolvedValue({} as never);
+
+    await applyPaidBilling("pay-2");
+    expect(prisma.business.update).toHaveBeenCalledWith({
+      where: { id: "b1" },
+      data: { smsCredits: { increment: 100 } },
+    });
+  });
+
+  it("ignores a payment that is already paid", async () => {
+    vi.mocked(prisma.billingPayment.findUnique).mockResolvedValue({
+      id: "pay-3",
+      status: "PAID",
+    } as never);
+    await applyPaidBilling("pay-3");
+    expect(prisma.billingPayment.update).not.toHaveBeenCalled();
+    expect(prisma.business.update).not.toHaveBeenCalled();
+  });
+});

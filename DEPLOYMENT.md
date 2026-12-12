@@ -1,4 +1,4 @@
-﻿# Deploying UZAUZA to https://uzauza.avast.co.tz
+# Deploying UZAUZA to https://uzauza.avast.co.tz
 
 The app is a Next.js 15 server application with a PostgreSQL database (Supabase) and a background
 worker triggered over HTTP. It needs a long-running Node process — static hosting or plain PHP
@@ -62,6 +62,10 @@ SMS_SENDER_ID="MICHANGO"
 NEXTSMS_API_TOKEN="<NextSMS API key>"
 NEXTSMS_SENDER_ID="MICHANGO"
 NEXTSMS_CALLBACK_TOKEN="<the Verify Token you paste into NextSMS>"
+AZAMPAY_CLIENT_ID="<merchant client id>"
+AZAMPAY_CLIENT_SECRET="<merchant client secret>"
+AZAMPAY_ENV="production"
+AZAMPAY_CALLBACK_SECRET="<long random string; also passed to AzamPay>"
 NODE_ENV="production"
 ```
 

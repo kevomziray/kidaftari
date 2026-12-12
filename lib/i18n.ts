@@ -1,4 +1,4 @@
-﻿import type { Locale } from "@prisma/client";
+import type { Locale } from "@prisma/client";
 
 const messages = {
   en: {
@@ -7,6 +7,7 @@ const messages = {
     payments: "Payments",
     credit: "Credit",
     items: "Items",
+    billing: "Billing",
     more: "More",
     addCustomer: "Add customer",
     recordCredit: "Record credit",
@@ -20,6 +21,7 @@ const messages = {
     payments: "Malipo",
     credit: "Mkopo",
     items: "Bidhaa",
+    billing: "Bili",
     more: "Zaidi",
     addCustomer: "Ongeza mteja",
     recordCredit: "Rekodi mkopo",

@@ -131,6 +131,7 @@ beforeEach(() => {
   mocks.db.creditTransaction.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
   mocks.db.payment.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
   mocks.db.product.count.mockResolvedValue(0);
+  mocks.db.customer.count.mockResolvedValue(0);
   mocks.db.creditLineItem.createMany.mockResolvedValue({ count: 0 });
   mocks.db.creditTransaction.create.mockResolvedValue({
     id: "50000000-0000-4000-8000-000000000001",
@@ -670,6 +671,7 @@ describe("stage 6 itemised credit", () => {
     mocks.db.customer.findFirst.mockResolvedValue(activeCustomer());
     mocks.db.creditTransaction.findFirst.mockResolvedValue(null);
     mocks.db.product.count.mockResolvedValue(0);
+    mocks.db.customer.count.mockResolvedValue(0);
     const items = JSON.stringify([
       { productId: productB, name: "Sugar", quantity: "1", unitPriceTzs: "2000" },
     ]);

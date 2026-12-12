@@ -2152,3 +2152,79 @@ button:disabled {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Stage 9 billing */
+.billing-actions {
+  display: grid;
+  gap: 16px;
+}
+.billing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.billing-card {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 16px;
+  background: #f9fbfa;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.billing-card h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.billing-card strong {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.billing-card strong small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.billing-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.admin-business-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.admin-business {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.admin-business h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.admin-business-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.admin-inline-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.admin-inline-form select,
+.admin-inline-form input {
+  min-height: 38px;
+  padding: 6px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+.admin-inline-form input[type="number"] {
+  width: 110px;
+}

@@ -1,7 +1,8 @@
-﻿import { randomUUID } from "crypto";
+import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getSmsProvider, reminderText } from "@/lib/sms";
 import { syncDeliveryReports } from "@/lib/sms-reports";
+import { consumeSmsCredit, ensureMonthlyCredits, refundSmsCredit } from "@/lib/billing";
 import { getCustomerBalanceForBusiness } from "@/server/finance";
 
 const MAX_ATTEMPTS = 3;
@@ -125,6 +126,30 @@ export async function deliverQueuedSms(limit = 50) {
     });
     if (!claimed.count) continue;
 
+    await ensureMonthlyCredits(message.businessId);
+    const paid = await consumeSmsCredit(prisma, message.businessId);
+    if (!paid) {
+      await prisma.smsMessage.update({
+        where: { id: message.id },
+        data: {
+          status: "FAILED",
+          failureReason: "No SMS credits left. Top up on the Billing page.",
+        },
+      });
+      if (message.reminderId) {
+        await prisma.reminder.update({
+          where: { id: message.reminderId },
+          data: {
+            status: "FAILED",
+            processingAt: null,
+            failureReason: "No SMS credits left.",
+          },
+        });
+      }
+      failed += 1;
+      continue;
+    }
+
     try {
       const result = await provider.send({
         to: message.phoneNumber,
@@ -153,6 +178,7 @@ export async function deliverQueuedSms(limit = 50) {
       sent += 1;
     } catch (error) {
       const failureReason = error instanceof Error ? error.message : "Unknown SMS error";
+      await refundSmsCredit(message.businessId);
       const finalAttempt = message.attemptCount + 1 >= MAX_ATTEMPTS;
       await prisma.$transaction(async (tx) => {
         await tx.smsMessage.update({

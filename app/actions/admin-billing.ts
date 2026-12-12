@@ -1,0 +1,91 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { assertSameOrigin } from "@/lib/csrf";
+import { applyPaidBilling } from "@/lib/billing";
+import { requireAdmin, writePlatformAudit } from "@/lib/platform-auth";
+import { prisma } from "@/lib/prisma";
+import type { Plan } from "@prisma/client";
+
+const PLANS: Plan[] = ["FREE", "STARTER", "PRO"];
+
+export async function setBusinessPlanAction(formData: FormData) {
+  await assertSameOrigin();
+  const session = await requireAdmin();
+  const businessId = String(formData.get("businessId") ?? "");
+  const plan = String(formData.get("plan") ?? "") as Plan;
+  if (!PLANS.includes(plan)) redirect("/admin/businesses?error=plan");
+
+  const business = await prisma.business.findUnique({
+    where: { id: businessId },
+    select: { id: true, plan: true },
+  });
+  if (!business) redirect("/admin/businesses?error=missing");
+
+  await prisma.business.update({ where: { id: businessId }, data: { plan } });
+  await writePlatformAudit({
+    adminId: session.adminId,
+    action: "BUSINESS_PLAN_CHANGED",
+    entityType: "Business",
+    entityId: businessId,
+    description: "Plan changed by an administrator.",
+    metadata: { from: business.plan, to: plan },
+  });
+
+  revalidatePath("/admin/businesses");
+  redirect("/admin/businesses?planUpdated=1");
+}
+
+export async function addSmsCreditsAction(formData: FormData) {
+  await assertSameOrigin();
+  const session = await requireAdmin();
+  const businessId = String(formData.get("businessId") ?? "");
+  const credits = Number(formData.get("credits") ?? 0);
+  if (!Number.isInteger(credits) || credits <= 0 || credits > 10_000) {
+    redirect("/admin/businesses?error=credits");
+  }
+
+  await prisma.business.update({
+    where: { id: businessId },
+    data: { smsCredits: { increment: credits } },
+  });
+  await writePlatformAudit({
+    adminId: session.adminId,
+    action: "SMS_CREDITS_GRANTED",
+    entityType: "Business",
+    entityId: businessId,
+    description: "SMS credits granted by an administrator.",
+    metadata: { credits },
+  });
+
+  revalidatePath("/admin/businesses");
+  redirect("/admin/businesses?creditsAdded=1");
+}
+
+export async function confirmBillingPaymentAction(formData: FormData) {
+  await assertSameOrigin();
+  const session = await requireAdmin();
+  const paymentId = String(formData.get("paymentId") ?? "");
+  const payment = await prisma.billingPayment.findUnique({
+    where: { id: paymentId },
+    select: { id: true, status: true, amountTzs: true, purpose: true },
+  });
+  if (!payment) redirect("/admin/businesses?error=missing");
+
+  if (payment.status !== "PAID") {
+    await applyPaidBilling(payment.id);
+    await writePlatformAudit({
+      adminId: session.adminId,
+      action: "BILLING_PAYMENT_CONFIRMED",
+      entityType: "BillingPayment",
+      entityId: payment.id,
+      description: "Payment confirmed manually.",
+      metadata: { amountTzs: payment.amountTzs, purpose: payment.purpose },
+    });
+  }
+
+  revalidatePath("/admin/businesses");
+  revalidatePath("/billing");
+  redirect("/admin/businesses?paymentConfirmed=1");
+}

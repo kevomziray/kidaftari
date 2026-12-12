@@ -20,6 +20,12 @@ const environmentSchema = z.object({
   NEXTSMS_SENDER_ID: z.string().max(32).optional(),
   NEXTSMS_BASE_URL: z.string().url().optional(),
   NEXTSMS_CALLBACK_TOKEN: z.string().min(16).optional(),
+  AZAMPAY_CLIENT_ID: z.string().optional(),
+  AZAMPAY_CLIENT_SECRET: z.string().optional(),
+  AZAMPAY_APP_NAME: z.string().optional(),
+  AZAMPAY_ENV: z.enum(["sandbox", "production"]).optional(),
+  AZAMPAY_PROVIDER: z.string().optional(),
+  AZAMPAY_CALLBACK_SECRET: z.string().min(16).optional(),
 });
 
 /**
@@ -40,5 +46,11 @@ export function getServerEnv() {
     NEXTSMS_SENDER_ID: process.env.NEXTSMS_SENDER_ID,
     NEXTSMS_BASE_URL: process.env.NEXTSMS_BASE_URL,
     NEXTSMS_CALLBACK_TOKEN: process.env.NEXTSMS_CALLBACK_TOKEN,
+    AZAMPAY_CLIENT_ID: process.env.AZAMPAY_CLIENT_ID,
+    AZAMPAY_CLIENT_SECRET: process.env.AZAMPAY_CLIENT_SECRET,
+    AZAMPAY_APP_NAME: process.env.AZAMPAY_APP_NAME,
+    AZAMPAY_ENV: process.env.AZAMPAY_ENV,
+    AZAMPAY_PROVIDER: process.env.AZAMPAY_PROVIDER,
+    AZAMPAY_CALLBACK_SECRET: process.env.AZAMPAY_CALLBACK_SECRET,
   });
 }

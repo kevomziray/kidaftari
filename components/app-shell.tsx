@@ -52,6 +52,10 @@ export function AppShell({
               <Link href="/reminders">
                 <span>✉</span>Reminders
               </Link>
+              <Link href="/billing">
+                <span>▤</span>
+                {t(locale, "billing")}
+              </Link>
               <Link href="/staff">
                 <span>♙</span>Staff
               </Link>

@@ -109,6 +109,27 @@ Never commit `.env` or put secrets in `NEXT_PUBLIC_*` variables.
 | `pnpm build`                       | Generate Prisma Client and produce a production build |
 | `pnpm start`                       | Run the production server after building              |
 
+## Plans and billing
+
+| Plan | Price | Customers | SMS each month |
+| --- | --- | --- | --- |
+| Free | 0 | 30 | 10 |
+| Starter | TZS 5,000/month | 300 | 100 |
+| Pro | TZS 15,000/month | unlimited | 500 |
+
+Every SMS spends one credit from the business wallet. The monthly allowance is granted lazily the
+first time a credit is spent after 30 days, so no scheduler is required for billing. Extra credits
+are sold in bundles of 100 or 500 at TZS 25 each.
+
+`/billing` (owner only) shows the plan, usage, wallet balance and payment history, and starts a plan
+change or top-up. `/admin/businesses` lets an administrator change a plan, grant credits and confirm
+pending payments.
+
+Payments run through AzamPay: set `AZAMPAY_CLIENT_ID`, `AZAMPAY_CLIENT_SECRET`, `AZAMPAY_ENV`
+(`sandbox` or `production`) and `AZAMPAY_CALLBACK_SECRET`, then point AzamPay's callback at
+`/api/payments/azampay/callback?secret=<AZAMPAY_CALLBACK_SECRET>`. Without credentials the app
+records a pending payment and an administrator confirms it manually — so billing is usable before
+the merchant account is live.
 ## Catalogue and platform admin
 
 Item names are curated centrally so shops never invent their own spellings. The catalogue holds

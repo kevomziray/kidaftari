@@ -6,6 +6,7 @@ import { writeAuditLog } from "@/lib/audit";
 import { assertSameOrigin } from "@/lib/csrf";
 import { assertPermission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
+import { customerAllowance, planOf } from "@/lib/billing";
 import { normalizeTanzanianPhone } from "@/lib/security";
 import { requireActor } from "@/lib/tenant";
 import { customerSchema, invalidState, type ActionState } from "@/lib/validation";
@@ -66,6 +67,13 @@ export async function createCustomerAction(
     normalized = phones(parsed.data);
   } catch (error) {
     return actionError(error);
+  }
+
+  const allowance = await customerAllowance(actor.business.id, actor.business.plan);
+  if (!allowance.allowed) {
+    return {
+      message: `Your ${planOf(actor.business.plan).name} plan covers ${allowance.limit} customers. Upgrade on the Billing page to add more.`,
+    };
   }
 
   let customerId: string;

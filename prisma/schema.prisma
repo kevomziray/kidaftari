@@ -14,6 +14,25 @@ enum Locale {
   SW
 }
 
+/// Commercial plan for a business. Limits live in lib/billing.ts.
+enum Plan {
+  FREE
+  STARTER
+  PRO
+}
+
+enum BillingPurpose {
+  SUBSCRIPTION
+  SMS_TOPUP
+}
+
+enum BillingStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+}
+
 /// A user belongs to exactly one business. This keeps every authenticated request
 /// in a single tenant boundary; staff access is never inferred from client input.
 enum UserRole {
@@ -109,6 +128,11 @@ model Business {
   onboardingStep              Int       @default(1)
   onboardingCompletedAt       DateTime?
   nextCustomerNumber          Int       @default(1)
+  plan                        Plan      @default(FREE)
+  planRenewsAt                DateTime?
+  /// Prepaid SMS wallet. One credit sends one message.
+  smsCredits                  Int       @default(10)
+  creditsRenewedAt            DateTime  @default(now())
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt
 
@@ -121,6 +145,7 @@ model Business {
   reminders          Reminder[]          @relation("BusinessReminders")
   smsMessages        SmsMessage[]        @relation("BusinessSmsMessages")
   auditLogs          AuditLog[]          @relation("BusinessAuditLogs")
+  billingPayments    BillingPayment[]   @relation("BusinessBillingPayments")
 
   // Read-only compatibility mappings for the Stage 1 ledger. The Stage 2
   // application writes only the canonical models above; these preserve existing
@@ -513,6 +538,31 @@ model CatalogItem {
 
 /// A platform administrator. Deliberately separate from User, which always
 /// belongs to one business, so no tenant account can be escalated into this.
+/// A payment attempt for a plan upgrade or an SMS top-up. Customer payments to
+/// a shop are recorded separately in `Payment`; this table is platform revenue.
+model BillingPayment {
+  id                String         @id @default(uuid()) @db.Uuid
+  businessId        String         @db.Uuid
+  purpose           BillingPurpose
+  plan              Plan?
+  credits           Int?
+  amountTzs         Int
+  status            BillingStatus  @default(PENDING)
+  provider          String         @default("manual")
+  providerReference String?        @unique @db.VarChar(191)
+  externalId        String         @unique @db.VarChar(191)
+  payerPhone        String?        @db.VarChar(32)
+  paidAt            DateTime?
+  rawPayload        Json?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  business Business @relation("BusinessBillingPayments", fields: [businessId], references: [id], onDelete: Restrict)
+
+  @@index([businessId, createdAt])
+  @@index([status, createdAt])
+}
+
 model PlatformAdmin {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique @db.VarChar(320)
@@ -744,3 +794,4 @@ model LegacySmsMessage {
   @@index([ledgerEntryId])
   @@map("SmsMessage")
 }
+
