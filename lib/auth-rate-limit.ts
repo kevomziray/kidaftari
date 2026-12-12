@@ -22,7 +22,7 @@ export async function consumeAuthLimit(key: string, limit: number, windowSeconds
 }
 
 export async function checkAuthRateLimit(
-  kind: "signin" | "register" | "admin-signin",
+  kind: "signin" | "register" | "admin-signin" | "reset",
   identifier: string,
 ) {
   const seconds = kind === "register" ? 60 * 60 : 15 * 60;

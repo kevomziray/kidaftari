@@ -857,7 +857,11 @@ button:disabled {
   letter-spacing: -0.065em;
 }
 .hero-copy h1 .hero-brand {
+  display: inline-block;
+  padding: 0 12px;
   color: #f7b21c;
+  background: #103e4d;
+  border-radius: 12px;
 }
 .hero-copy h1 span {
   color: #103e4d;
