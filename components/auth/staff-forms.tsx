@@ -5,6 +5,7 @@ import { createStaffAction } from "@/app/actions/business";
 import { updateStaffAccessAction } from "@/app/actions/staff";
 import { ActionMessage, FieldError } from "@/components/ui/action-message";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
+import { PasswordField } from "@/components/ui/password-field";
 import type { ActionState } from "@/lib/validation";
 
 export function CreateStaffForm() {
@@ -24,18 +25,15 @@ export function CreateStaffForm() {
         <input name="identifier" maxLength={320} autoComplete="off" required />
         <FieldError state={state} name="identifier" />
       </label>
-      <label className="field">
-        <span>Password</span>
-        <input
-          name="password"
-          type="password"
-          minLength={6}
-          maxLength={72}
-          autoComplete="new-password"
-          required
-        />
+      <PasswordField
+        label="Password"
+        name="password"
+        minLength={6}
+        maxLength={72}
+        autoComplete="new-password"
+      >
         <FieldError state={state} name="password" />
-      </label>
+      </PasswordField>
       <p className="row-subtitle">
         Staff can add customers, record credit and payments, and view history. Reversals are off by
         default.

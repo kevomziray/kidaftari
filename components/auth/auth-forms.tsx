@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { registerAction, signInAction } from "@/app/actions/auth";
 import { ActionMessage, FieldError } from "@/components/ui/action-message";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
+import { PasswordField } from "@/components/ui/password-field";
 import type { ActionState } from "@/lib/validation";
 
 const initialState: ActionState = {};
@@ -26,17 +27,14 @@ export function SignInForm() {
         />
         <FieldError state={state} name="identifier" />
       </label>
-      <label className="field">
-        <span>Password</span>
-        <input
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          placeholder="Your password"
-          required
-        />
+      <PasswordField
+        label="Password"
+        name="password"
+        autoComplete="current-password"
+        placeholder="Your password"
+      >
         <FieldError state={state} name="password" />
-      </label>
+      </PasswordField>
       <FormSubmitButton pendingLabel="Signing in…" className="w-full">
         Sign in
       </FormSubmitButton>
@@ -98,19 +96,16 @@ export function RegisterForm() {
         />
         <FieldError state={state} name="businessPhone" />
       </label>
-      <label className="field">
-        <span>Create a password</span>
-        <input
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          minLength={6}
-          maxLength={72}
-          placeholder="At least 6 characters"
-          required
-        />
+      <PasswordField
+        label="Create a password"
+        name="password"
+        autoComplete="new-password"
+        minLength={6}
+        maxLength={72}
+        placeholder="At least 6 characters"
+      >
         <FieldError state={state} name="password" />
-      </label>
+      </PasswordField>
       <FormSubmitButton pendingLabel="Creating your account…" className="w-full">
         Create business account
       </FormSubmitButton>
