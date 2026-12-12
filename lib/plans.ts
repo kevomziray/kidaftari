@@ -13,6 +13,8 @@ export type PlanDefinition = {
   id: PlanId;
   name: string;
   priceTzs: number;
+  /** Annual price: ten months for twelve. */
+  priceAnnualTzs: number;
   /** Null means unlimited. */
   customerLimit: number | null;
   /** Granted every 30 days. Free has none; its credits are a one-time trial. */
@@ -25,6 +27,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     id: "FREE",
     name: "Free",
     priceTzs: 0,
+    priceAnnualTzs: 0,
     customerLimit: 5,
     smsIncluded: 0,
     summary: "Try it with 5 customers and 5 SMS, then choose a plan.",
@@ -32,7 +35,8 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
   STARTER: {
     id: "STARTER",
     name: "Starter",
-    priceTzs: 5_000,
+    priceTzs: 8_000,
+    priceAnnualTzs: 80_000,
     customerLimit: 30,
     smsIncluded: 100,
     summary: "Up to 30 customers and 100 SMS each month.",
@@ -40,7 +44,8 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
   PRO: {
     id: "PRO",
     name: "Pro",
-    priceTzs: 15_000,
+    priceTzs: 17_200,
+    priceAnnualTzs: 172_000,
     customerLimit: 200,
     smsIncluded: 300,
     summary: "Up to 200 customers and 300 SMS each month.",
@@ -48,7 +53,8 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
   ENTERPRISE: {
     id: "ENTERPRISE",
     name: "Enterprise",
-    priceTzs: 50_000,
+    priceTzs: 57_200,
+    priceAnnualTzs: 572_000,
     customerLimit: null,
     smsIncluded: 1_000,
     summary: "Unlimited customers and 1,000 SMS each month.",

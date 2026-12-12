@@ -90,6 +90,7 @@ export default async function BillingPage({
               id: plan.id,
               name: plan.name,
               priceTzs: plan.priceTzs,
+              priceAnnualTzs: plan.priceAnnualTzs,
               summary: plan.summary,
             }))}
           topups={TOPUPS}

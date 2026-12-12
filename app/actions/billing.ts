@@ -15,6 +15,7 @@ import type { Plan } from "@prisma/client";
 async function startPayment(input: {
   businessId: string;
   purpose: "SUBSCRIPTION" | "SMS_TOPUP";
+  cycle: "MONTHLY" | "ANNUAL";
   plan?: Plan;
   credits?: number;
   amountTzs: number;
@@ -26,6 +27,7 @@ async function startPayment(input: {
     data: {
       businessId: input.businessId,
       purpose: input.purpose,
+      cycle: input.cycle,
       plan: input.plan ?? null,
       credits: input.credits ?? null,
       amountTzs: input.amountTzs,
@@ -69,13 +71,15 @@ export async function startSubscriptionAction(formData: FormData) {
   assertPermission(actor.membership.role, "manage_billing");
   const plan = String(formData.get("plan") ?? "") as Plan;
   if (!(plan in PLANS) || plan === "FREE") redirect("/billing?error=plan");
+  const cycle = formData.get("cycle") === "ANNUAL" ? "ANNUAL" : "MONTHLY";
   const phone = String(formData.get("phone") ?? "").trim() || null;
 
   const result = await startPayment({
     businessId: actor.business.id,
     purpose: "SUBSCRIPTION",
+    cycle,
     plan,
-    amountTzs: PLANS[plan].priceTzs,
+    amountTzs: cycle === "ANNUAL" ? PLANS[plan].priceAnnualTzs : PLANS[plan].priceTzs,
     phone,
     description: `Uzauza ${PLANS[plan].name} subscription`,
   });
@@ -97,6 +101,7 @@ export async function startTopupAction(formData: FormData) {
   const result = await startPayment({
     businessId: actor.business.id,
     purpose: "SMS_TOPUP",
+    cycle: "MONTHLY",
     credits: pack.credits,
     amountTzs: pack.amountTzs,
     phone,

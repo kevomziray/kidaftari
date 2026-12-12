@@ -79,6 +79,7 @@ export default async function AdminBusinessesPage({
                   <th>Shop</th>
                   <th>What</th>
                   <th>Amount</th>
+                  <th>Period</th>
                   <th>Phone</th>
                   <th>Created</th>
                   <th />
@@ -94,6 +95,7 @@ export default async function AdminBusinessesPage({
                         : `${payment.credits ?? 0} SMS credits`}
                     </td>
                     <td className="money-cell">{formatTzs(payment.amountTzs)}</td>
+                    <td>{payment.cycle === "ANNUAL" ? "yearly" : "monthly"}</td>
                     <td>{payment.payerPhone ?? "—"}</td>
                     <td>{formatDate(payment.createdAt)}</td>
                     <td>

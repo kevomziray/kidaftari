@@ -5,7 +5,13 @@ import { startSubscriptionAction, startTopupAction } from "@/app/actions/billing
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { formatTzs } from "@/lib/formatters";
 
-type PlanOption = { id: string; name: string; priceTzs: number; summary: string };
+type PlanOption = {
+  id: string;
+  name: string;
+  priceTzs: number;
+  priceAnnualTzs: number;
+  summary: string;
+};
 type Topup = { credits: number; amountTzs: number };
 
 export function BillingActions({
@@ -18,8 +24,26 @@ export function BillingActions({
   currentPlan: string;
 }) {
   const [phone, setPhone] = useState("");
+  const [cycle, setCycle] = useState<"MONTHLY" | "ANNUAL">("MONTHLY");
   return (
     <div className="billing-actions">
+      <div className="billing-cycle" role="group" aria-label="Billing period">
+        <button
+          type="button"
+          className={cycle === "MONTHLY" ? "filter-pill active" : "filter-pill"}
+          onClick={() => setCycle("MONTHLY")}
+        >
+          Pay monthly
+        </button>
+        <button
+          type="button"
+          className={cycle === "ANNUAL" ? "filter-pill active" : "filter-pill"}
+          onClick={() => setCycle("ANNUAL")}
+        >
+          Pay yearly · 2 months free
+        </button>
+      </div>
+
       <label className="field">
         <span>Payment phone number</span>
         <input
@@ -49,6 +73,7 @@ export function BillingActions({
               <form action={startSubscriptionAction}>
                 <input type="hidden" name="plan" value={plan.id} />
                 <input type="hidden" name="phone" value={phone} />
+                <input type="hidden" name="cycle" value={cycle} />
                 <FormSubmitButton pendingLabel="Starting…">Choose {plan.name}</FormSubmitButton>
               </form>
             )}

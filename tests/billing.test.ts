@@ -30,10 +30,20 @@ beforeEach(() => {
 describe("plan definitions", () => {
   it("matches the published limits and prices", () => {
     expect(PLANS.FREE).toMatchObject({ priceTzs: 0, customerLimit: 5, smsIncluded: 0 });
-    expect(PLANS.STARTER).toMatchObject({ priceTzs: 5000, customerLimit: 30, smsIncluded: 100 });
-    expect(PLANS.PRO).toMatchObject({ priceTzs: 15000, customerLimit: 200, smsIncluded: 300 });
+    expect(PLANS.STARTER).toMatchObject({
+      priceTzs: 8000,
+      priceAnnualTzs: 80000,
+      customerLimit: 30,
+      smsIncluded: 100,
+    });
+    expect(PLANS.PRO).toMatchObject({
+      priceTzs: 17200,
+      priceAnnualTzs: 172000,
+      customerLimit: 200,
+      smsIncluded: 300,
+    });
     expect(PLANS.ENTERPRISE).toMatchObject({
-      priceTzs: 50000,
+      priceTzs: 57200,
       customerLimit: null,
       smsIncluded: 1000,
     });
@@ -145,6 +155,29 @@ describe("applying a paid billing record", () => {
     });
   });
 
+  it("renews for a full year when the payment is annual", async () => {
+    const before = Date.now();
+    vi.mocked(prisma.billingPayment.findUnique).mockResolvedValue({
+      id: "pay-4",
+      businessId: "b1",
+      purpose: "SUBSCRIPTION",
+      plan: "PRO",
+      credits: null,
+      status: "PENDING",
+      cycle: "ANNUAL",
+    } as never);
+    vi.mocked(prisma.billingPayment.update).mockResolvedValue({} as never);
+    vi.mocked(prisma.business.update).mockResolvedValue({} as never);
+
+    await applyPaidBilling("pay-4");
+
+    const update = vi.mocked(prisma.business.update).mock.calls[0][0] as {
+      data: { planRenewsAt: Date };
+    };
+    const days = (update.data.planRenewsAt.getTime() - before) / (24 * 60 * 60 * 1000);
+    expect(days).toBeGreaterThan(360);
+    expect(days).toBeLessThan(370);
+  });
   it("ignores a payment that is already paid", async () => {
     vi.mocked(prisma.billingPayment.findUnique).mockResolvedValue({
       id: "pay-3",

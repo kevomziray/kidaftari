@@ -2322,3 +2322,16 @@ button:disabled {
     padding-bottom: 72px;
   }
 }
+
+/* Monthly / annual billing */
+.billing-cycle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pricing-annual {
+  margin: 0;
+  color: #0d7c50;
+  font-size: 13px;
+  font-weight: 700;
+}

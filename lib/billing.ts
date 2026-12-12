@@ -101,7 +101,9 @@ export async function applyPaidBilling(paymentId: string) {
         where: { id: payment.businessId },
         data: {
           plan: payment.plan,
-          planRenewsAt: new Date(Date.now() + RENEWAL_MS),
+          planRenewsAt: new Date(
+            Date.now() + (payment.cycle === "ANNUAL" ? 365 : 30) * 24 * 60 * 60 * 1000,
+          ),
           smsCredits: { increment: planOf(payment.plan).smsIncluded },
           creditsRenewedAt: new Date(),
         },

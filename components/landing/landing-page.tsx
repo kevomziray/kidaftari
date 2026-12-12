@@ -146,6 +146,11 @@ export function LandingPage() {
                 {plan.priceTzs === 0 ? "Free" : `TZS ${plan.priceTzs.toLocaleString("en-TZ")}`}
                 {plan.priceTzs === 0 ? null : <small>/month</small>}
               </strong>
+              {plan.priceAnnualTzs ? (
+                <p className="pricing-annual">
+                  or {`TZS ${plan.priceAnnualTzs.toLocaleString("en-TZ")}`} a year — two months free
+                </p>
+              ) : null}
               <ul>
                 <li>
                   {plan.customerLimit === null

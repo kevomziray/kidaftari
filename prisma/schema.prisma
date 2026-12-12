@@ -27,6 +27,11 @@ enum BillingPurpose {
   SMS_TOPUP
 }
 
+enum BillingCycle {
+  MONTHLY
+  ANNUAL
+}
+
 enum BillingStatus {
   PENDING
   PAID
@@ -545,6 +550,7 @@ model BillingPayment {
   id                String         @id @default(uuid()) @db.Uuid
   businessId        String         @db.Uuid
   purpose           BillingPurpose
+  cycle             BillingCycle   @default(MONTHLY)
   plan              Plan?
   credits           Int?
   amountTzs         Int
