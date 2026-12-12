@@ -3,7 +3,7 @@ import { BillingActions } from "@/components/billing/billing-actions";
 import { FlashMessage } from "@/components/flash-message";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
-import { ensureMonthlyCredits, getBillingOverview, PLANS, TOPUPS } from "@/lib/billing";
+import { ensureMonthlyCredits, getBillingOverview, PLANS, staffAllowance, TOPUPS } from "@/lib/billing";
 import { track } from "@/lib/analytics";
 import { formatDate, formatTzs } from "@/lib/formatters";
 import { requirePermission } from "@/lib/tenant";
@@ -30,6 +30,7 @@ export default async function BillingPage({
   const actor = await requirePermission("manage_billing");
   await ensureMonthlyCredits(actor.business.id);
   const overview = await getBillingOverview(actor.business.id);
+  const seats = await staffAllowance(actor.business.id, actor.business.plan);
   await track("plans_viewed", { businessId: actor.business.id, userId: actor.user.id });
   const params = await searchParams;
   const flashKey = Object.keys(messages).find((key) => params[key]);
@@ -64,6 +65,13 @@ export default async function BillingPage({
             {limit === null ? "" : ` / ${limit}`}
           </strong>
           <small>{limit === null ? "Unlimited on this plan" : "Upgrade for more"}</small>
+        </article>
+        <article className="report-card">
+          <span>Users</span>
+          <strong>
+            {seats.used} / {seats.limit}
+          </strong>
+          <small>Owner plus cashiers</small>
         </article>
         <article className="report-card">
           <span>SMS credits</span>

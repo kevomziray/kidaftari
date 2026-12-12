@@ -6,6 +6,7 @@ vi.mock("@/lib/prisma", () => ({
     business: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     billingPayment: { findUnique: vi.fn(), update: vi.fn() },
     customer: { count: vi.fn() },
+    user: { count: vi.fn() },
     smsMessage: { count: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -15,6 +16,7 @@ import {
   applyPaidBilling,
   consumeSmsCredit,
   customerAllowance,
+  staffAllowance,
   ensureMonthlyCredits,
   PLANS,
   SMS_UNIT_PRICE_TZS,
@@ -81,6 +83,16 @@ describe("SMS credits", () => {
     });
   });
 
+it("counts the owner against the seat limit", async () => {
+    vi.mocked(prisma.user.count).mockResolvedValue(2);
+    await expect(staffAllowance("b1", "FREE")).resolves.toEqual({
+      used: 2,
+      limit: 2,
+      allowed: false,
+    });
+    vi.mocked(prisma.user.count).mockResolvedValue(6);
+    await expect(staffAllowance("b1", "STARTER")).resolves.toMatchObject({ allowed: true });
+  });
   it("grants the monthly allowance once 30 days have passed", async () => {
     const longAgo = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
     vi.mocked(prisma.business.findUnique).mockResolvedValue({

@@ -58,6 +58,13 @@ export async function customerAllowance(businessId: string, plan: Plan) {
   return { used, limit, allowed: used < limit };
 }
 
+/** Seats cover the owner plus cashiers, matching how a shop actually staffs. */
+export async function staffAllowance(businessId: string, plan: PlanId | Plan) {
+  const limit = planOf(plan).staffLimit;
+  const used = await prisma.user.count({ where: { businessId, active: true } });
+  return { used, limit, allowed: used < limit };
+}
+
 export async function smsUsedThisMonth(businessId: string) {
   const start = new Date();
   start.setUTCDate(1);

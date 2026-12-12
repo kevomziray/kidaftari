@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeTanzanianPhone } from "@/lib/security";
 import { requireActor } from "@/lib/tenant";
 import { createStaffSchema } from "@/lib/auth-validation";
+import { staffAllowance, planOf } from "@/lib/billing";
 import { businessSettingsSchema, invalidState, type ActionState } from "@/lib/validation";
 
 export async function updateBusinessSettingsAction(
@@ -96,6 +97,14 @@ export async function createStaffAction(_: ActionState, formData: FormData): Pro
     role: formData.get("role"),
   });
   if (!parsed.success) return invalidState(parsed.error);
+
+  const seats = await staffAllowance(actor.business.id, actor.business.plan);
+  if (!seats.allowed) {
+    return {
+      message: `Your ${planOf(actor.business.plan).name} plan covers ${seats.limit} users. Upgrade on the Billing page to add more.`,
+    };
+  }
+
   try {
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
     await prisma.$transaction(async (tx) => {

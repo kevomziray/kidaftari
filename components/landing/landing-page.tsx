@@ -60,6 +60,7 @@ const copy = {
         "Kila mpango unajumuisha daftari la deni, vikumbusho vya kiotomatiki na ripoti za uwasilishaji. Hakuna ada ya kuanzisha, hakuna kamisheni kwa mauzo yako.",
       customers: (limit: number | null) =>
         limit === null ? "Wateja bila kikomo" : `Wateja hadi ${limit}`,
+      users: (limit: number) => `Watumiaji hadi ${limit}`,
       sms: (count: number) =>
         count === 0 ? "SMS 5 za majaribio mwanzoni" : `SMS ${count} kwa mwezi`,
       featureOne: "Daftari la deni lenye vitu na bei",
@@ -124,6 +125,7 @@ const copy = {
         "Every plan includes the itemised credit notebook, automatic reminders and delivery reports. No setup fee, no commission on your sales.",
       customers: (limit: number | null) =>
         limit === null ? "Unlimited customers" : `Up to ${limit} customers`,
+      users: (limit: number) => `Up to ${limit} users`,
       sms: (count: number) =>
         count === 0 ? "5 trial SMS to start" : `${count} SMS included each month`,
       featureOne: "Itemised credit with prices",
@@ -283,7 +285,7 @@ export function LandingPage() {
                 <p className="pricing-annual">{t.pricing.annual(tzs(plan.priceAnnualTzs))}</p>
               ) : null}
               <ul>
-                <li>{t.pricing.customers(plan.customerLimit)}</li>
+                <li>{t.pricing.customers(plan.customerLimit)}</li>\n                <li>{t.pricing.users(plan.staffLimit)}</li>
                 <li>{t.pricing.sms(plan.smsIncluded)}</li>
                 <li>{t.pricing.featureOne}</li>
                 <li>{t.pricing.featureTwo}</li>

@@ -164,6 +164,15 @@ export async function updateCustomerAction(
         where: { id: customerId, businessId: actor.business.id, active: true },
       });
       if (!before) throw new CustomerActionError("Customer was not found or is inactive.");
+      if (actor.membership.role !== "OWNER") {
+        const limitChanged = (before.creditLimit ?? null) !== (parsed.data.creditLimit ?? null);
+        const reminderChanged = before.reminderEnabled !== parsed.data.reminderEnabled;
+        if (limitChanged || reminderChanged) {
+          throw new CustomerActionError(
+            "Only the owner can change the credit limit or the reminder setting.",
+          );
+        }
+      }
       const changed = await tx.customer.updateMany({
         where: { id: customerId, businessId: actor.business.id, active: true },
         data: {
