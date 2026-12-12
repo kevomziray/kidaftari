@@ -47,7 +47,7 @@ button:disabled {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: radial-gradient(circle at top right, #dcfce7, transparent 38%), #f5f7f8;
+  background: radial-gradient(circle at top right, #dce9ee, transparent 38%), #f5f7f8;
 }
 .auth-card {
   width: 100%;
@@ -74,7 +74,7 @@ button:disabled {
   height: 32px;
   border-radius: 10px;
   background: var(--brand);
-  color: #fff;
+  color: #f7b21c;
   letter-spacing: 0;
 }
 .auth-card h1 {
@@ -188,7 +188,7 @@ button:disabled {
   transition: 0.15s ease;
 }
 .btn-primary {
-  color: #fff;
+  color: #f7b21c;
   background: var(--brand);
 }
 .btn-primary:hover {
@@ -234,15 +234,15 @@ button:disabled {
   flex-direction: column;
   width: 256px;
   padding: 24px 16px;
-  color: #dce9ee;
-  background: #0b2c36;
+  color: #f7b21c;
+  background: #103e4d;
 }
 .sidebar .brand {
   padding: 0 8px;
-  color: #fff;
+  color: #f7b21c;
 }
 .sidebar .brand-mark {
-  background: #dcfce7;
+  background: #f7b21c;
   color: #0b2c36;
 }
 .business-name {
@@ -290,8 +290,8 @@ button:disabled {
   width: 34px;
   height: 34px;
   place-items: center;
-  color: #07553a;
-  background: #dcfce7;
+  color: #0b2c36;
+  background: #f7b21c;
   border-radius: 50%;
   font-weight: 800;
 }
@@ -393,9 +393,9 @@ button:disabled {
   justify-content: space-between;
   gap: 10px;
   padding: 14px;
-  color: #07553a;
+  color: #103e4d;
   background: #eef4f6;
-  border: 1px solid #bbf7d0;
+  border: 1px solid #cfe0e6;
   border-radius: 10px;
 }
 .balance-preview span {
@@ -414,12 +414,12 @@ button:disabled {
   gap: 9px;
   padding: 27px;
   color: #fff;
-  background: linear-gradient(135deg, #103e4d, #07553a);
+  background: #103e4d;
   border-radius: 18px;
   box-shadow: 0 12px 28px rgba(8, 93, 60, 0.18);
 }
 .balance-hero span {
-  color: #dce9ee;
+  color: #f7b21c;
   font-size: 14px;
   font-weight: 700;
 }
@@ -810,7 +810,7 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #07553a;
+  color: #103e4d;
   font-size: 17px;
   font-weight: 850;
   letter-spacing: 0.05em;
@@ -909,7 +909,7 @@ button:disabled {
   width: 17px;
   height: 17px;
   place-items: center;
-  color: #fff;
+  color: #f7b21c;
   background: #103e4d;
   border-radius: 5px;
   font-style: normal;
@@ -919,7 +919,7 @@ button:disabled {
   gap: 4px;
   padding: 22px;
   color: #fff;
-  background: linear-gradient(135deg, #103e4d, #07553a);
+  background: #103e4d;
   border-radius: 13px;
 }
 .visual-balance span,
@@ -1053,7 +1053,7 @@ button:disabled {
   margin: 0 auto 68px;
   padding: 46px;
   color: #fff;
-  background: linear-gradient(135deg, #07553a, #103e4d);
+  background: #103e4d;
   border-radius: 20px;
 }
 .landing-cta h2 {
@@ -1068,7 +1068,7 @@ button:disabled {
 }
 .landing-cta .btn-primary {
   flex: none;
-  color: #07553a;
+  color: #103e4d;
   background: #fff;
 }
 .landing-cta .btn-primary:hover {
@@ -1174,7 +1174,7 @@ button:disabled {
   border: 1px solid #fecdd3;
 }
 .notice-link {
-  color: #07553a;
+  color: #103e4d;
   font-weight: 750;
   text-decoration: underline;
 }
@@ -1186,7 +1186,7 @@ button:disabled {
   padding: 25px;
   margin-bottom: 19px;
   color: #fff;
-  background: linear-gradient(135deg, #103e4d, #0b2c36);
+  background: #103e4d;
   border-radius: 16px;
 }
 .summary-header h1 {
@@ -1307,7 +1307,7 @@ button:disabled {
 }
 .filter-pill:hover,
 .filter-pill.active {
-  color: #07553a;
+  color: #103e4d;
   background: #eaf2f5;
   border-color: #8fb3bf;
 }
@@ -1653,7 +1653,7 @@ button:disabled {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    color: #07553a;
+    color: #103e4d;
     font-size: 13px;
     font-weight: 850;
     letter-spacing: 0.04em;
@@ -2355,7 +2355,7 @@ button:disabled {
   gap: 3px;
 }
 .plan-banner strong {
-  color: #07553a;
+  color: #103e4d;
   font-size: 15px;
 }
 .plan-banner span {
