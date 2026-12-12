@@ -4,18 +4,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { assertSameOrigin } from "@/lib/csrf";
 import { applyPaidBilling } from "@/lib/billing";
+import { PLANS } from "@/lib/plans";
 import { requireAdmin, writePlatformAudit } from "@/lib/platform-auth";
 import { prisma } from "@/lib/prisma";
 import type { Plan } from "@prisma/client";
 
-const PLANS: Plan[] = ["FREE", "STARTER", "PRO"];
+const PLAN_IDS: Plan[] = ["FREE", "STARTER", "PRO"];
 
 export async function setBusinessPlanAction(formData: FormData) {
   await assertSameOrigin();
   const session = await requireAdmin();
   const businessId = String(formData.get("businessId") ?? "");
   const plan = String(formData.get("plan") ?? "") as Plan;
-  if (!PLANS.includes(plan)) redirect("/admin/businesses?error=plan");
+  if (!PLAN_IDS.includes(plan)) redirect("/admin/businesses?error=plan");
 
   const business = await prisma.business.findUnique({
     where: { id: businessId },
@@ -23,14 +24,21 @@ export async function setBusinessPlanAction(formData: FormData) {
   });
   if (!business) redirect("/admin/businesses?error=missing");
 
-  await prisma.business.update({ where: { id: businessId }, data: { plan } });
+  const allowance = plan === "FREE" ? 0 : PLANS[plan].smsIncluded;
+  await prisma.business.update({
+    where: { id: businessId },
+    data: {
+      plan,
+      ...(allowance ? { smsCredits: { increment: allowance }, creditsRenewedAt: new Date() } : {}),
+    },
+  });
   await writePlatformAudit({
     adminId: session.adminId,
     action: "BUSINESS_PLAN_CHANGED",
     entityType: "Business",
     entityId: businessId,
     description: "Plan changed by an administrator.",
-    metadata: { from: business.plan, to: plan },
+    metadata: { from: business.plan, to: plan, creditsGranted: allowance },
   });
 
   revalidatePath("/admin/businesses");
