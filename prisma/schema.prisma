@@ -19,6 +19,7 @@ enum Plan {
   FREE
   STARTER
   PRO
+  ENTERPRISE
 }
 
 enum BillingPurpose {
@@ -131,7 +132,7 @@ model Business {
   plan                        Plan      @default(FREE)
   planRenewsAt                DateTime?
   /// Prepaid SMS wallet. One credit sends one message.
-  smsCredits                  Int       @default(10)
+  smsCredits                  Int       @default(5)
   creditsRenewedAt            DateTime  @default(now())
   createdAt                   DateTime  @default(now())
   updatedAt                   DateTime  @updatedAt

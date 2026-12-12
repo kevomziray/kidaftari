@@ -13,7 +13,7 @@ import type { Plan } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
-const plans: Plan[] = ["FREE", "STARTER", "PRO"];
+const plans: Plan[] = ["FREE", "STARTER", "PRO", "ENTERPRISE"];
 
 const messages: Record<string, { tone: "success" | "warning"; text: string }> = {
   planUpdated: { tone: "success", text: "Plan updated." },

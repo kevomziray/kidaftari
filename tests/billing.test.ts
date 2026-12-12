@@ -29,28 +29,33 @@ beforeEach(() => {
 
 describe("plan definitions", () => {
   it("matches the published limits and prices", () => {
-    expect(PLANS.FREE).toMatchObject({ priceTzs: 0, customerLimit: 30, smsIncluded: 10 });
-    expect(PLANS.STARTER).toMatchObject({ priceTzs: 5000, customerLimit: 300, smsIncluded: 100 });
-    expect(PLANS.PRO).toMatchObject({ priceTzs: 15000, customerLimit: null, smsIncluded: 500 });
+    expect(PLANS.FREE).toMatchObject({ priceTzs: 0, customerLimit: 5, smsIncluded: 0 });
+    expect(PLANS.STARTER).toMatchObject({ priceTzs: 5000, customerLimit: 30, smsIncluded: 100 });
+    expect(PLANS.PRO).toMatchObject({ priceTzs: 15000, customerLimit: 200, smsIncluded: 300 });
+    expect(PLANS.ENTERPRISE).toMatchObject({
+      priceTzs: 50000,
+      customerLimit: null,
+      smsIncluded: 1000,
+    });
     expect(SMS_UNIT_PRICE_TZS).toBe(25);
   });
 });
 
 describe("customer allowance", () => {
   it("blocks new customers at the free limit", async () => {
-    vi.mocked(prisma.customer.count).mockResolvedValue(30);
+    vi.mocked(prisma.customer.count).mockResolvedValue(5);
     await expect(customerAllowance("b1", "FREE")).resolves.toEqual({
-      used: 30,
-      limit: 30,
+      used: 5,
+      limit: 5,
       allowed: false,
     });
   });
 
   it("allows more below the limit and unlimited on Pro", async () => {
-    vi.mocked(prisma.customer.count).mockResolvedValue(12);
+    vi.mocked(prisma.customer.count).mockResolvedValue(3);
     await expect(customerAllowance("b1", "FREE")).resolves.toMatchObject({ allowed: true });
     vi.mocked(prisma.customer.count).mockResolvedValue(5_000);
-    await expect(customerAllowance("b1", "PRO")).resolves.toMatchObject({ allowed: true });
+    await expect(customerAllowance("b1", "ENTERPRISE")).resolves.toMatchObject({ allowed: true });
   });
 });
 

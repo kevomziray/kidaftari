@@ -75,32 +75,23 @@ export default async function BillingPage({
         </article>
       </section>
 
-      {overview.plan.id !== "PRO" ? (
-        <Card>
-          <div className="card-heading">
-            <h2>Change plan</h2>
-          </div>
-          <BillingActions
-            plans={Object.values(PLANS)
-              .filter((plan) => plan.priceTzs > 0)
-              .map((plan) => ({
-                id: plan.id,
-                name: plan.name,
-                priceTzs: plan.priceTzs,
-                summary: plan.summary,
-              }))}
-            topups={TOPUPS}
-            currentPlan={overview.plan.id}
-          />
-        </Card>
-      ) : (
-        <Card>
-          <div className="card-heading">
-            <h2>Top up SMS</h2>
-          </div>
-          <BillingActions plans={[]} topups={TOPUPS} currentPlan={overview.plan.id} />
-        </Card>
-      )}
+      <Card>
+        <div className="card-heading">
+          <h2>{overview.plan.id === "ENTERPRISE" ? "Top up SMS" : "Change plan or top up"}</h2>
+        </div>
+        <BillingActions
+          plans={Object.values(PLANS)
+            .filter((plan) => plan.priceTzs > 0)
+            .map((plan) => ({
+              id: plan.id,
+              name: plan.name,
+              priceTzs: plan.priceTzs,
+              summary: plan.summary,
+            }))}
+          topups={TOPUPS}
+          currentPlan={overview.plan.id}
+        />
+      </Card>
 
       <Card>
         <div className="card-heading">
