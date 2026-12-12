@@ -599,6 +599,20 @@ model PlatformSession {
   @@index([expiresAt])
 }
 
+/// Lightweight product analytics. Used to measure the signup -> limit -> upgrade
+/// funnel; never contains customer data.
+model AnalyticsEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String?  @db.Uuid
+  userId     String?  @db.Uuid
+  event      String   @db.VarChar(60)
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([event, createdAt])
+  @@index([businessId, createdAt])
+}
+
 /// Platform-level audit trail; the tenant AuditLog requires a businessId.
 model PlatformAudit {
   id          String   @id @default(uuid()) @db.Uuid

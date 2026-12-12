@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { checkAuthRateLimit, consumeAuthLimit } from "@/lib/auth-rate-limit";
 import { newSession } from "@/lib/session-token";
 import { registerSchema, signInSchema } from "@/lib/auth-validation";
+import { track } from "@/lib/analytics";
 import { invalidState, type ActionState } from "@/lib/validation";
 
 // Unknown accounts still perform the same password work as known accounts.
@@ -26,6 +27,8 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
       return { message: `Too many attempts. Try again in ${limit.retryAfterSeconds} seconds.` };
     const passwordHash = await bcrypt.hash(password, 12);
     const { token, ...sessionData } = newSession();
+    let createdBusinessId = "";
+    let createdUserId = "";
     await prisma.$transaction(async (tx) => {
       const business = await tx.business.create({
         data: {
@@ -58,7 +61,10 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
       );
       await revokeCurrentSession(tx);
       await tx.userSession.create({ data: { userId: user.id, ...sessionData } });
+      createdBusinessId = business.id;
+      createdUserId = user.id;
     });
+    await track("signup", { businessId: createdBusinessId, userId: createdUserId });
     await setSessionCookie(token, sessionData.expiresAt);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

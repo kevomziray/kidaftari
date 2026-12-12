@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSmsProvider, reminderText } from "@/lib/sms";
 import { syncDeliveryReports } from "@/lib/sms-reports";
 import { consumeSmsCredit, ensureMonthlyCredits, refundSmsCredit } from "@/lib/billing";
+import { track } from "@/lib/analytics";
 import { getCustomerBalanceForBusiness } from "@/server/finance";
 
 const MAX_ATTEMPTS = 3;
@@ -129,6 +130,7 @@ export async function deliverQueuedSms(limit = 50) {
     await ensureMonthlyCredits(message.businessId);
     const paid = await consumeSmsCredit(prisma, message.businessId);
     if (!paid) {
+      await track("sms_credits_empty", { businessId: message.businessId });
       await prisma.smsMessage.update({
         where: { id: message.id },
         data: {

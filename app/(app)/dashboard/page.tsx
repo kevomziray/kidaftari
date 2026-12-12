@@ -38,6 +38,14 @@ export default async function DashboardPage() {
           </Link>
         </section>
       ) : null}
+      {actor.business.smsCredits <= 0 ? (
+        <p className="notice notice-warning">
+          No SMS credits left, so reminders and payment confirmations will not send.{" "}
+          <Link href="/billing" className="notice-link">
+            Top up SMS
+          </Link>
+        </p>
+      ) : null}
       <section className="balance-hero" aria-label="Outstanding customer balance">
         <span>Customers owe you</span>
         <strong>{formatTzs(data.outstandingTzs)}</strong>

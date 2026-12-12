@@ -7,6 +7,7 @@ import { assertSameOrigin } from "@/lib/csrf";
 import { assertPermission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { customerAllowance, planOf } from "@/lib/billing";
+import { track } from "@/lib/analytics";
 import { normalizeTanzanianPhone } from "@/lib/security";
 import { requireActor } from "@/lib/tenant";
 import { customerSchema, invalidState, type ActionState } from "@/lib/validation";
@@ -71,6 +72,11 @@ export async function createCustomerAction(
 
   const allowance = await customerAllowance(actor.business.id, actor.business.plan);
   if (!allowance.allowed) {
+    await track("customer_limit_hit", {
+      businessId: actor.business.id,
+      userId: actor.user.id,
+      metadata: { plan: actor.business.plan, limit: allowance.limit },
+    });
     return {
       message: `Your ${planOf(actor.business.plan).name} plan covers ${allowance.limit} customers. Upgrade on the Billing page to add more.`,
     };

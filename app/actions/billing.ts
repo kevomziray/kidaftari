@@ -10,6 +10,7 @@ import { requireActor } from "@/lib/tenant";
 import { PLANS, TOPUPS } from "@/lib/billing";
 import { azamPayConfigured } from "@/lib/payments/azampay";
 import { initiateAzamPayCheckout } from "@/lib/payments/azampay";
+import { track } from "@/lib/analytics";
 import type { Plan } from "@prisma/client";
 
 async function startPayment(input: {
@@ -35,6 +36,11 @@ async function startPayment(input: {
       externalId,
       provider: azamPayConfigured() ? "azampay" : "manual",
     },
+  });
+
+  await track("payment_started", {
+    businessId: input.businessId,
+    metadata: { purpose: input.purpose, amountTzs: input.amountTzs, manual: !azamPayConfigured() },
   });
 
   if (!azamPayConfigured() || !input.phone) {

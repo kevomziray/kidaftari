@@ -3,6 +3,7 @@ import "server-only";
 import type { Plan, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { PLANS, type PlanId } from "@/lib/plans";
+import { track } from "@/lib/analytics";
 
 export { PLANS, SMS_UNIT_PRICE_TZS, TOPUPS, type PlanDefinition, type PlanId } from "@/lib/plans";
 
@@ -114,6 +115,11 @@ export async function applyPaidBilling(paymentId: string) {
         data: { smsCredits: { increment: payment.credits } },
       });
     }
+
+    void track("payment_confirmed", {
+      businessId: payment.businessId,
+      metadata: { purpose: payment.purpose, amountTzs: payment.amountTzs },
+    });
 
     return { ...payment, status: "PAID" as const };
   });

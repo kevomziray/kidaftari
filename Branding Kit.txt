@@ -1,0 +1,4 @@
+Bars, button and normal font color - 103E4D
+Headings and sub heading color - F7B21C
+Headings and sub heading and important words font - Cafe24Danjunghae
+

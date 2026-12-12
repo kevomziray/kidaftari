@@ -49,6 +49,14 @@ export default async function RemindersPage({
           </Link>
         }
       />
+      {actor.business.smsCredits <= 0 ? (
+        <p className="notice notice-warning">
+          No SMS credits left. Scheduled reminders will be marked failed until you top up.{" "}
+          <Link href="/billing" className="notice-link">
+            Buy SMS credits
+          </Link>
+        </p>
+      ) : null}
       <p className={schedulerConfigured ? "notice" : "notice notice-warning"}>
         {schedulerConfigured
           ? "A scheduled worker processes due reminders and queued SMS in small batches. Delivery status appears in the Delivery column below."

@@ -4,6 +4,7 @@ import { FlashMessage } from "@/components/flash-message";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { ensureMonthlyCredits, getBillingOverview, PLANS, TOPUPS } from "@/lib/billing";
+import { track } from "@/lib/analytics";
 import { formatDate, formatTzs } from "@/lib/formatters";
 import { requirePermission } from "@/lib/tenant";
 
@@ -29,6 +30,7 @@ export default async function BillingPage({
   const actor = await requirePermission("manage_billing");
   await ensureMonthlyCredits(actor.business.id);
   const overview = await getBillingOverview(actor.business.id);
+  await track("plans_viewed", { businessId: actor.business.id, userId: actor.user.id });
   const params = await searchParams;
   const flashKey = Object.keys(messages).find((key) => params[key]);
   const flash = flashKey ? messages[flashKey] : null;
