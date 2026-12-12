@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PLANS } from "@/lib/plans";
 
 const steps = [
   {
@@ -29,6 +30,9 @@ export function LandingPage() {
           <span>UZAUZA</span>
         </Link>
         <div className="landing-nav-actions">
+          <Link className="landing-login" href="#pricing">
+            Pricing
+          </Link>
           <Link className="landing-login" href="/login">
             Sign in
           </Link>
@@ -121,6 +125,51 @@ export function LandingPage() {
         </ol>
       </section>
 
+      <section className="pricing-section" id="pricing">
+        <div className="section-intro">
+          <p className="eyebrow">PRICING</p>
+          <h2>Start free. Upgrade when your shop grows.</h2>
+          <p>
+            Every plan includes the itemised credit notebook, automatic reminders and delivery
+            reports. No setup fee, no commission on your sales.
+          </p>
+        </div>
+        <div className="pricing-grid">
+          {Object.values(PLANS).map((plan) => (
+            <article
+              className={plan.id === "STARTER" ? "pricing-card pricing-featured" : "pricing-card"}
+              key={plan.id}
+            >
+              {plan.id === "STARTER" ? <span className="pricing-tag">Most popular</span> : null}
+              <h3>{plan.name}</h3>
+              <strong>
+                {plan.priceTzs === 0 ? "Free" : `TZS ${plan.priceTzs.toLocaleString("en-TZ")}`}
+                {plan.priceTzs === 0 ? null : <small>/month</small>}
+              </strong>
+              <ul>
+                <li>
+                  {plan.customerLimit === null
+                    ? "Unlimited customers"
+                    : `Up to ${plan.customerLimit} customers`}
+                </li>
+                <li>{plan.smsIncluded} SMS included each month</li>
+                <li>Itemised credit, payments and statements</li>
+                <li>Automatic reminders and delivery reports</li>
+              </ul>
+              <Link
+                className={plan.id === "STARTER" ? "btn-primary" : "btn-secondary"}
+                href="/register"
+              >
+                {plan.priceTzs === 0 ? "Start free" : `Choose ${plan.name}`}
+              </Link>
+            </article>
+          ))}
+        </div>
+        <p className="pricing-note">
+          Extra SMS: TZS 25 each, sold in bundles of 100 or 500. Prices in TZS. Your prices and
+          customer records are never visible to any other business.
+        </p>
+      </section>
       <section className="landing-cta">
         <div>
           <p className="eyebrow">READY WHEN YOU ARE</p>

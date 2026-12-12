@@ -2,53 +2,13 @@ import "server-only";
 
 import type { Plan, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { PLANS, type PlanId } from "@/lib/plans";
 
-export type PlanDefinition = {
-  id: Plan;
-  name: string;
-  priceTzs: number;
-  /** Null means unlimited. */
-  customerLimit: number | null;
-  smsIncluded: number;
-  summary: string;
-};
-
-export const PLANS: Record<Plan, PlanDefinition> = {
-  FREE: {
-    id: "FREE",
-    name: "Free",
-    priceTzs: 0,
-    customerLimit: 30,
-    smsIncluded: 10,
-    summary: "Up to 30 customers and 10 SMS each month.",
-  },
-  STARTER: {
-    id: "STARTER",
-    name: "Starter",
-    priceTzs: 5_000,
-    customerLimit: 300,
-    smsIncluded: 100,
-    summary: "Up to 300 customers and 100 SMS each month.",
-  },
-  PRO: {
-    id: "PRO",
-    name: "Pro",
-    priceTzs: 15_000,
-    customerLimit: null,
-    smsIncluded: 500,
-    summary: "Unlimited customers and 500 SMS each month.",
-  },
-};
-
-export const SMS_UNIT_PRICE_TZS = 25;
-export const TOPUPS = [
-  { credits: 100, amountTzs: 100 * SMS_UNIT_PRICE_TZS },
-  { credits: 500, amountTzs: 500 * SMS_UNIT_PRICE_TZS },
-] as const;
+export { PLANS, SMS_UNIT_PRICE_TZS, TOPUPS, type PlanDefinition, type PlanId } from "@/lib/plans";
 
 const RENEWAL_MS = 30 * 24 * 60 * 60 * 1000;
 
-export function planOf(plan: Plan) {
+export function planOf(plan: PlanId | Plan) {
   return PLANS[plan] ?? PLANS.FREE;
 }
 
