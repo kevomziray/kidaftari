@@ -71,7 +71,11 @@ export default async function BillingPage({
         <article className="report-card">
           <span>SMS sent this month</span>
           <strong>{overview.smsUsed}</strong>
-          <small>{overview.plan.smsIncluded} included each month</small>
+          <small>
+            {overview.plan.smsIncluded
+              ? `${overview.plan.smsIncluded} included each month`
+              : "Trial credits only"}
+          </small>
         </article>
       </section>
 

@@ -152,7 +152,11 @@ export function LandingPage() {
                     ? "Unlimited customers"
                     : `Up to ${plan.customerLimit} customers`}
                 </li>
-                <li>{plan.smsIncluded} SMS included each month</li>
+                <li>
+                  {plan.id === "FREE"
+                    ? "5 trial SMS to start"
+                    : `${plan.smsIncluded} SMS included each month`}
+                </li>
                 <li>Itemised credit, payments and statements</li>
                 <li>Automatic reminders and delivery reports</li>
               </ul>
