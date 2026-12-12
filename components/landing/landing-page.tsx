@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PLANS } from "@/lib/plans";
+import { BrandWordmark } from "@/components/brand";
 
 type Lang = "sw" | "en";
 
@@ -168,9 +169,8 @@ export function LandingPage() {
   return (
     <main className="landing-page">
       <nav className="landing-nav" aria-label="Primary navigation">
-        <Link href="/" className="landing-brand">
-          <span className="brand-mark">K</span>
-          <span>KREDOO</span>
+        <Link href="/" className="landing-brand" aria-label="KREDOO">
+          <BrandWordmark />
         </Link>
         <div className="landing-nav-actions">
           <button
@@ -312,9 +312,8 @@ export function LandingPage() {
       </section>
 
       <footer className="landing-footer">
-        <Link href="/" className="landing-brand">
-          <span className="brand-mark">K</span>
-          <span>KREDOO</span>
+        <Link href="/" className="landing-brand" aria-label="KREDOO">
+          <BrandWordmark />
         </Link>
         <p>{t.footer.tagline}</p>
         <span>© {new Date().getFullYear()} KREDOO</span>

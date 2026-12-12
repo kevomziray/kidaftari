@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { adminSignOutAction } from "@/app/actions/admin-auth";
 import { requireAdmin } from "@/lib/platform-auth";
+import { BrandChip } from "@/components/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -10,8 +11,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="admin-frame">
       <header className="admin-topbar">
         <Link href="/admin" className="brand">
-          <span className="brand-mark">U</span>
-          <span>KREDOO ADMIN</span>
+          <BrandChip />
+          <span>ADMIN</span>
         </Link>
         <nav className="admin-nav" aria-label="Admin navigation">
           <Link href="/admin">Overview</Link>

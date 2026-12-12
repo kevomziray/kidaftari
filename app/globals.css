@@ -2430,3 +2430,49 @@ button:disabled {
 .landing-lang:hover {
   background: #eef4f6;
 }
+
+/* Brand images */
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+}
+.brand-wordmark {
+  display: block;
+  width: auto;
+  height: 30px;
+}
+.brand-wordmark-mark {
+  display: none;
+  width: auto;
+  height: 36px;
+}
+.brand-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  background: #fff;
+  border-radius: 10px;
+}
+.brand-chip .brand-wordmark {
+  height: 22px;
+}
+.brand-chip .brand-wordmark-mark {
+  height: 28px;
+}
+.landing-brand .brand-wordmark {
+  height: 34px;
+}
+.landing-footer .brand-wordmark {
+  height: 26px;
+}
+.auth-brand .brand-wordmark {
+  height: 36px;
+}
+@media (max-width: 850px) {
+  .brand-wordmark {
+    display: none;
+  }
+  .brand-wordmark-mark {
+    display: block;
+  }
+}

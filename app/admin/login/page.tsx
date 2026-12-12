@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
+import { BrandWordmark } from "@/components/brand";
 import { getAdminSession } from "@/lib/platform-auth";
 
 export const dynamic = "force-dynamic";
@@ -10,8 +11,7 @@ export default async function AdminLoginPage() {
     <main className="auth-layout">
       <section className="auth-card">
         <span className="auth-brand">
-          <span className="brand-mark">U</span>
-          <span>KREDOO</span>
+          <BrandWordmark />
         </span>
         <h1>Admin sign in</h1>
         <p>Catalogue and platform management. Shop accounts cannot sign in here.</p>

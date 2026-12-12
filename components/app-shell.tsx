@@ -2,6 +2,7 @@ import Link from "next/link";
 import { signOutAction } from "@/app/actions/auth";
 import { t } from "@/lib/i18n";
 import type { Locale, UserRole } from "@prisma/client";
+import { BrandChip, BrandWordmark } from "@/components/brand";
 
 const nav = [
   { href: "/dashboard", icon: "⌂", key: "dashboard" as const },
@@ -29,8 +30,7 @@ export function AppShell({
     <div className="app-frame">
       <aside className="sidebar">
         <Link href="/dashboard" className="brand" aria-label="KREDOO home">
-          <span className="brand-mark">U</span>
-          <span>KREDOO</span>
+          <BrandChip />
         </Link>
         <p className="business-name">{businessName}</p>
         <nav className="sidebar-nav" aria-label="Main navigation">
@@ -83,7 +83,7 @@ export function AppShell({
         <header className="app-topbar">
           <div>
             <span className="app-topbar-mobile-brand">
-              <span className="brand-mark">U</span>KREDOO
+              <BrandWordmark />
             </span>
             <small>{businessName} · Your Digital Credit Notebook</small>
           </div>
