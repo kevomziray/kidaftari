@@ -619,6 +619,8 @@ model PlatformAdmin {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique @db.VarChar(320)
   name         String    @db.VarChar(160)
+  /** Optional recovery number; without it, resets use a server-generated code. */
+  phone        String?   @db.VarChar(32)
   passwordHash String    @db.VarChar(255)
   active       Boolean   @default(true) @map("isActive")
   lastLoginAt  DateTime?
@@ -627,6 +629,22 @@ model PlatformAdmin {
 
   sessions PlatformSession[]
   audit    PlatformAudit[]
+  resetCodes PlatformResetCode[]
+}
+
+/// One-time platform admin recovery code, stored hashed and short-lived.
+model PlatformResetCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  adminId   String    @db.Uuid
+  codeHash  String    @db.VarChar(255)
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  admin PlatformAdmin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, expiresAt])
 }
 
 model PlatformSession {

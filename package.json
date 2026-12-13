@@ -19,6 +19,7 @@
     "db:seed": "prisma db seed",
     "db:verify": "node --env-file=.env --import tsx prisma/verify.ts",
     "admin:create": "node --env-file=.env --import tsx scripts/admin-create.ts",
+    "admin:reset-code": "node --env-file=.env --import tsx scripts/admin-reset-code.ts",
     "catalog:seed": "node --env-file=.env --import tsx scripts/catalog-seed.ts"
   },
   "prisma": {

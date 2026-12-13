@@ -14,8 +14,8 @@ export default function OfflinePage() {
         <span className="brand-mark">K</span>
         <h1>Hakuna mtandao</h1>
         <p>
-          KREDOO haionyeshi kumbukumbu za wateja bila mtandao, kwa sababu salio la zamani
-          linaweza kukupotosha. Unganisha mtandao kisha ujaribu tena.
+          KREDOO haionyeshi kumbukumbu za wateja bila mtandao, kwa sababu salio la zamani linaweza
+          kukupotosha. Unganisha mtandao kisha ujaribu tena.
         </p>
         <Link className="btn-primary" href="/dashboard">
           Jaribu tena
