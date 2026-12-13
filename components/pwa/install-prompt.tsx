@@ -7,18 +7,19 @@ type InstallEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
+type Mode = "prompt" | "ios" | "manual";
+
 const DISMISS_KEY = "kredoo_install_dismissed_at";
 const DISMISS_DAYS = 7;
 
 /**
- * Floats above the bottom navigation so it is actually seen. Shown when the
- * browser offers an install event, or with instructions on iOS, which never
- * fires one. Dismissal expires after a week rather than forever.
+ * Floats above the bottom navigation so it is actually seen. Chrome fires an
+ * install event when it is ready; when it withholds one (or on iOS) the banner
+ * still explains how to install, so installation is never a hidden feature.
  */
 export function InstallPrompt() {
+  const [mode, setMode] = useState<Mode | null>(null);
   const [deferred, setDeferred] = useState<InstallEvent | null>(null);
-  const [ios, setIos] = useState(false);
-  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     const dismissedAt = Number(window.localStorage.getItem(DISMISS_KEY) ?? 0);
@@ -31,21 +32,28 @@ export function InstallPrompt() {
 
     const userAgent = navigator.userAgent;
     if (/iphone|ipad|ipod/i.test(userAgent) && !/crios|fxios/i.test(userAgent)) {
-      setIos(true);
-      setVisible(true);
+      setMode("ios");
       return;
     }
 
     const handler = (event: Event) => {
       event.preventDefault();
       setDeferred(event as InstallEvent);
-      setVisible(true);
+      setMode("prompt");
     };
-    const installed = () => setVisible(false);
+    const installed = () => setMode(null);
 
     window.addEventListener("beforeinstallprompt", handler);
     window.addEventListener("appinstalled", installed);
+
+    // Chrome can withhold the event on a first visit; show the manual route
+    // rather than nothing.
+    const fallback = window.setTimeout(() => {
+      setMode((current) => current ?? "manual");
+    }, 4000);
+
     return () => {
+      window.clearTimeout(fallback);
       window.removeEventListener("beforeinstallprompt", handler);
       window.removeEventListener("appinstalled", installed);
     };
@@ -53,34 +61,36 @@ export function InstallPrompt() {
 
   function dismiss() {
     window.localStorage.setItem(DISMISS_KEY, String(Date.now()));
-    setVisible(false);
+    setMode(null);
   }
 
   async function install() {
     if (!deferred) return;
     await deferred.prompt();
     await deferred.userChoice;
-    setVisible(false);
+    setMode(null);
   }
 
-  if (!visible) return null;
+  if (!mode) return null;
 
   return (
     <div className="install-banner" role="status">
       <div>
         <strong>Weka KREDOO kwenye kifaa chako</strong>
         <span>
-          {ios
+          {mode === "ios"
             ? "Bonyeza Share, kisha Add to Home Screen."
-            : "Ifungue kama app, moja kwa moja kutoka skrini ya nyumbani."}
+            : mode === "prompt"
+              ? "Ifungue kama app, moja kwa moja kutoka skrini ya nyumbani."
+              : "Menyu ya browser → Install app, au Add to Home screen."}
         </span>
       </div>
       <div className="install-actions">
-        {ios ? null : (
+        {mode === "prompt" ? (
           <button className="btn-primary product-restore" type="button" onClick={install}>
             Install
           </button>
-        )}
+        ) : null}
         <button className="btn-secondary product-restore" type="button" onClick={dismiss}>
           Baadaye
         </button>
