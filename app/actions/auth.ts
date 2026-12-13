@@ -8,7 +8,9 @@ import { writeAuditLog } from "@/lib/audit";
 import { assertSameOrigin } from "@/lib/csrf";
 import { prisma } from "@/lib/prisma";
 import { checkAuthRateLimit, consumeAuthLimit } from "@/lib/auth-rate-limit";
-import { newSession } from "@/lib/session-token";
+import { newSession, SESSION_MAX_PER_USER } from "@/lib/session-token";
+import { requestDevice } from "@/lib/device";
+import { notifyOwnerOfNewDevice } from "@/lib/security-notifications";
 import { registerSchema, signInSchema } from "@/lib/auth-validation";
 import { track } from "@/lib/analytics";
 import { invalidState, type ActionState } from "@/lib/validation";
@@ -27,6 +29,7 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
       return { message: `Too many attempts. Try again in ${limit.retryAfterSeconds} seconds.` };
     const passwordHash = await bcrypt.hash(password, 12);
     const { token, ...sessionData } = newSession();
+    const device = await requestDevice();
     let createdBusinessId = "";
     let createdUserId = "";
     await prisma.$transaction(async (tx) => {
@@ -60,7 +63,7 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
         tx,
       );
       await revokeCurrentSession(tx);
-      await tx.userSession.create({ data: { userId: user.id, ...sessionData } });
+      await tx.userSession.create({ data: { userId: user.id, ...sessionData, ...device } });
       createdBusinessId = business.id;
       createdUserId = user.id;
     });
@@ -110,12 +113,54 @@ export async function signInAction(_: ActionState, formData: FormData): Promise<
     const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
     if (!user || !valid) return { message: "Phone/email or password is incorrect." };
     const { token, ...sessionData } = newSession();
+    const device = await requestDevice();
+    let signedInFromNewDevice = false;
     await prisma.$transaction(async (tx) => {
       await revokeCurrentSession(tx);
+      const previous =
+        (await tx.userSession.findMany({
+          where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } },
+          orderBy: { lastUsedAt: "desc" },
+          select: { id: true, userAgent: true, ipAddress: true },
+        })) ?? [];
+
+      signedInFromNewDevice =
+        previous.length > 0 &&
+        !previous.some(
+          (session) =>
+            (session.userAgent ?? null) === device.userAgent &&
+            (session.ipAddress ?? null) === device.ipAddress,
+        );
+
+      // Keep the most recent session besides this one, so a shared login cannot
+      // quietly accumulate devices.
+      if (previous.length >= SESSION_MAX_PER_USER) {
+        const keep = previous.slice(0, SESSION_MAX_PER_USER - 1).map((session) => session.id);
+        const revoke = previous
+          .filter((session) => !keep.includes(session.id))
+          .map((session) => session.id);
+        if (revoke.length) {
+          await tx.userSession.updateMany({
+            where: { id: { in: revoke }, revokedAt: null },
+            data: { revokedAt: new Date() },
+          });
+        }
+      }
+
       await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-      await tx.userSession.create({ data: { userId: user.id, ...sessionData } });
+      await tx.userSession.create({
+        data: { userId: user.id, ...sessionData, ...device },
+      });
     });
     await setSessionCookie(token, sessionData.expiresAt);
+    if (signedInFromNewDevice && user.role === "STAFF") {
+      void notifyOwnerOfNewDevice({
+        businessId: user.businessId,
+        userId: user.id,
+        staffName: user.name,
+        userAgent: device.userAgent,
+      });
+    }
     if (!user.business.onboardingCompletedAt) destination = "/onboarding";
   } catch (error) {
     // Distinguish a rejected origin from an infrastructure failure; both used to
