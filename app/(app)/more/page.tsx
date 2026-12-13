@@ -34,6 +34,14 @@ export default async function MorePage() {
           </Link>
         ))}
       </div>
+      <Card className="more-card">
+        <h2>Weka app kwenye kifaa</h2>
+        <p>
+          Android: menyu ya browser → <strong>Install app</strong> (au Add to Home screen).
+          iPhone: <strong>Share</strong> → <strong>Add to Home Screen</strong>. Baada ya hapo
+          KREDOO itafunguka kama app, bila address bar.
+        </p>
+      </Card>
       <form action={signOutAction} className="mt-6">
         <button className="btn-secondary">Sign out</button>
       </form>

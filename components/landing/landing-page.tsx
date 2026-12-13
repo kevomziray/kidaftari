@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { PLANS } from "@/lib/plans";
 import { BrandWordmark } from "@/components/brand";
 
@@ -321,6 +322,7 @@ export function LandingPage() {
         <p>{t.footer.tagline}</p>
         <span>© {new Date().getFullYear()} KREDOO</span>
       </footer>
+      <InstallPrompt />
     </main>
   );
 }

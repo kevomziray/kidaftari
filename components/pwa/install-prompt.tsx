@@ -7,11 +7,13 @@ type InstallEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-const DISMISS_KEY = "kredoo_install_dismissed";
+const DISMISS_KEY = "kredoo_install_dismissed_at";
+const DISMISS_DAYS = 7;
 
 /**
- * Offers installation where the browser supports it, and explains Apple's
- * Share-sheet route on iOS, which never fires an install event.
+ * Floats above the bottom navigation so it is actually seen. Shown when the
+ * browser offers an install event, or with instructions on iOS, which never
+ * fires one. Dismissal expires after a week rather than forever.
  */
 export function InstallPrompt() {
   const [deferred, setDeferred] = useState<InstallEvent | null>(null);
@@ -19,15 +21,16 @@ export function InstallPrompt() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (window.localStorage.getItem(DISMISS_KEY)) return;
+    const dismissedAt = Number(window.localStorage.getItem(DISMISS_KEY) ?? 0);
+    if (dismissedAt && Date.now() - dismissedAt < DISMISS_DAYS * 24 * 60 * 60 * 1000) return;
+
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
     if (standalone) return;
 
     const userAgent = navigator.userAgent;
-    const isIos = /iphone|ipad|ipod/i.test(userAgent) && !/crios|fxios/i.test(userAgent);
-    if (isIos) {
+    if (/iphone|ipad|ipod/i.test(userAgent) && !/crios|fxios/i.test(userAgent)) {
       setIos(true);
       setVisible(true);
       return;
@@ -38,12 +41,18 @@ export function InstallPrompt() {
       setDeferred(event as InstallEvent);
       setVisible(true);
     };
+    const installed = () => setVisible(false);
+
     window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
+    window.addEventListener("appinstalled", installed);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handler);
+      window.removeEventListener("appinstalled", installed);
+    };
   }, []);
 
   function dismiss() {
-    window.localStorage.setItem(DISMISS_KEY, "1");
+    window.localStorage.setItem(DISMISS_KEY, String(Date.now()));
     setVisible(false);
   }
 
