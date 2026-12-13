@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => {
     auditLog: model(),
     customer: model(),
     creditTransaction: model(),
+    creditApproval: model(),
     creditLineItem: model(),
     product: model(),
     payment: model(),
@@ -493,7 +494,7 @@ describe("stage 4 customer mutations", () => {
     alternativePhone: "0755 111 222",
     address: "Mwanza",
     creditLimit: "50000",
-    reminderEnabled: "on",
+    reminderMode: "SMS",
     reminderFrequency: "7",
     preferredLanguage: "SW",
     notes: "Pays on Fridays",
@@ -622,7 +623,7 @@ describe("stage 6 itemised credit", () => {
       normalizedPhone: "+255712345678",
       active: true,
       creditLimit: null,
-      reminderEnabled: false,
+      reminderMode: "NONE",
       preferredLanguage: "EN",
       ...overrides,
     };
@@ -680,7 +681,7 @@ describe("stage 6 itemised credit", () => {
     expect(mocks.db.creditTransaction.create).not.toHaveBeenCalled();
   });
 
-  it("applies the credit limit to the itemised total", async () => {
+  it("queues a staff credit above the limit for owner approval", async () => {
     signedIn("STAFF");
     mocks.db.customer.findFirst.mockResolvedValue(activeCustomer({ creditLimit: 5000 }));
     mocks.db.creditTransaction.findFirst.mockResolvedValue(null);
@@ -689,8 +690,24 @@ describe("stage 6 itemised credit", () => {
       { productId: productA, name: "Sugar", quantity: "3", unitPriceTzs: "2000" },
     ]);
     const state = await recordCreditAction({}, form({ ...creditFields, items }));
-    expect(state.message).toContain("credit limit");
+    expect(state.message).toContain("owner to approve");
+    expect(mocks.db.creditApproval.upsert).toHaveBeenCalledOnce();
     expect(mocks.db.creditTransaction.create).not.toHaveBeenCalled();
+  });
+
+  it("lets the owner record above the limit without asking", async () => {
+    signedIn("OWNER");
+    mocks.db.customer.findFirst.mockResolvedValue(activeCustomer({ creditLimit: 5000 }));
+    mocks.db.creditTransaction.findFirst.mockResolvedValue(null);
+    mocks.db.product.count.mockResolvedValue(1);
+    const items = JSON.stringify([
+      { productId: productA, name: "Sugar", quantity: "3", unitPriceTzs: "2000" },
+    ]);
+    await expect(recordCreditAction({}, form({ ...creditFields, items }))).rejects.toThrow(
+      "REDIRECT:",
+    );
+    expect(mocks.db.creditApproval.upsert).not.toHaveBeenCalled();
+    expect(mocks.db.creditTransaction.create).toHaveBeenCalledOnce();
   });
 
   it("still accepts a single amount when no items are supplied", async () => {
@@ -734,7 +751,7 @@ describe("stage 7 reminder lifecycle", () => {
       normalizedPhone: "+255712345678",
       active: true,
       creditLimit: null,
-      reminderEnabled: true,
+      reminderMode: "SMS",
       preferredLanguage: "SW",
     };
   }

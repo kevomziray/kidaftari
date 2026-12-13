@@ -42,7 +42,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     priceAnnualTzs: 80_000,
     customerLimit: 30,
     smsIncluded: 100,
-    staffLimit: 10,
+    staffLimit: 5,
     summary: "Up to 30 customers and 100 SMS each month.",
   },
   PRO: {

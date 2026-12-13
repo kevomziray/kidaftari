@@ -249,12 +249,14 @@ export default async function CustomerDetailPage({
             <div>
               <dt>Reminders</dt>
               <dd>
-                {customer.reminderEnabled
-                  ? "Enabled · every " +
-                    customer.reminderFrequency +
-                    " day" +
-                    (customer.reminderFrequency === 1 ? "" : "s")
-                  : "Disabled"}
+                {customer.reminderMode === "NONE"
+                  ? "No SMS reminders"
+                  : customer.reminderMode === "FINAL_ONLY"
+                    ? "Final notice only"
+                    : "Enabled · every " +
+                      customer.reminderFrequency +
+                      " day" +
+                      (customer.reminderFrequency === 1 ? "" : "s")}
               </dd>
             </div>
             <div>

@@ -3,6 +3,7 @@
 import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { Prisma } from "@prisma/client";
 import { writeAuditLog } from "@/lib/audit";
 import { MAX_TZS_AMOUNT } from "@/lib/constants";
 import { assertSameOrigin } from "@/lib/csrf";
@@ -104,7 +105,10 @@ export async function recordCreditAction(_: ActionState, formData: FormData): Pr
     : addDays(todayInTanzania(), actor.business.defaultCreditDueDays);
   const idempotencyKey = submissionId(formData.get("submissionId"));
 
-  let result: { transaction: { customerId: string }; created: boolean };
+  type CreditOutcome =
+    | { kind: "created"; transaction: { customerId: string }; created: boolean }
+    | { kind: "pending"; customerId: string };
+  let result: CreditOutcome;
   try {
     result = await prisma.$transaction(async (tx) => {
       const customer = await tx.customer.findFirst({
@@ -115,7 +119,7 @@ export async function recordCreditAction(_: ActionState, formData: FormData): Pr
       const existing = await tx.creditTransaction.findFirst({
         where: { businessId: actor.business.id, idempotencyKey },
       });
-      if (existing) return { transaction: existing, created: false };
+      if (existing) return { kind: "created" as const, transaction: existing, created: false };
 
       if (productIds.length) {
         const owned = await tx.product.count({
@@ -134,9 +138,25 @@ export async function recordCreditAction(_: ActionState, formData: FormData): Pr
         );
         if (currentBalance === null) throw new Error("Customer was not found.");
         if (currentBalance + totalTzs > customer.creditLimit) {
-          throw new Error(
-            `This credit would exceed the customer's credit limit of TZS ${customer.creditLimit.toLocaleString("en-TZ")}.`,
-          );
+          // A cashier cannot override the owner's limit: the request is queued for
+          // the owner instead, so the sale is not simply lost.
+          if (actor.membership.role !== "OWNER") {
+            await tx.creditApproval.upsert({
+              where: { idempotencyKey },
+              create: {
+                businessId: actor.business.id,
+                customerId: customer.id,
+                requestedById: actor.user.id,
+                amountTzs: totalTzs,
+                dueDate,
+                description: parsed.data.description || (lines.length ? itemSummary(lines) : null),
+                items: lines.length ? (lines as unknown as Prisma.InputJsonValue) : undefined,
+                idempotencyKey,
+              },
+              update: {},
+            });
+            return { kind: "pending" as const, customerId: customer.id };
+          }
         }
       }
 
@@ -191,10 +211,16 @@ export async function recordCreditAction(_: ActionState, formData: FormData): Pr
         },
         tx,
       );
-      return { transaction, created: true };
+      return { kind: "created" as const, transaction, created: true };
     });
   } catch (error) {
     return actionError(error);
+  }
+  if (result.kind === "pending") {
+    revalidatePath("/credit");
+    return {
+      message: "This credit is above the customer's limit. It was sent to the owner to approve.",
+    };
   }
   revalidatePath("/dashboard");
   revalidatePath("/customers");
@@ -516,3 +542,159 @@ export async function queueManualReminderAction(
 // Makes the public action module expose the shared history type in generated API
 // docs without moving financial logic into a client component.
 export type { CustomerTransactionHistoryItem };
+
+type ApprovalCustomer = {
+  id: string;
+  fullName: string;
+  reminderMode: "SMS" | "FINAL_ONLY" | "NONE";
+  preferredLanguage: "EN" | "SW";
+};
+
+/** Creates the credit an owner has approved, reusing the normal bookkeeping. */
+async function persistApprovedCredit(
+  tx: Prisma.TransactionClient,
+  actor: Awaited<ReturnType<typeof requireActor>>,
+  input: {
+    customer: ApprovalCustomer;
+    totalTzs: number;
+    dueDate: Date;
+    description: string | null;
+    lines: ParsedCreditLine[];
+    idempotencyKey: string;
+  },
+) {
+  const transaction = await tx.creditTransaction.create({
+    data: {
+      businessId: actor.business.id,
+      customerId: input.customer.id,
+      transactionNumber: documentNumber("CR"),
+      amount: input.totalTzs,
+      dueDate: input.dueDate,
+      description: input.description,
+      createdById: actor.user.id,
+      idempotencyKey: input.idempotencyKey,
+    },
+  });
+
+  if (input.lines.length) {
+    await tx.creditLineItem.createMany({
+      data: input.lines.map((line, index) => ({
+        businessId: actor.business.id,
+        creditId: transaction.id,
+        productId: line.productId,
+        nameSnapshot: line.name,
+        unitPriceTzs: line.unitPriceTzs,
+        quantity: line.quantity,
+        lineTotalTzs: line.unitPriceTzs * line.quantity,
+        position: index,
+      })),
+    });
+  }
+
+  await scheduleCreditReminders(tx, {
+    business: actor.business,
+    customer: input.customer,
+    creditTransactionId: transaction.id,
+    dueDate: input.dueDate,
+    createdById: actor.user.id,
+  });
+
+  return transaction;
+}
+
+export async function approveCreditApprovalAction(formData: FormData): Promise<void> {
+  await assertSameOrigin();
+  const actor = await requireActor();
+  assertPermission(actor.membership.role, "manage_customers");
+  if (actor.membership.role !== "OWNER") redirect("/credit?approval=denied");
+
+  const approvalId = String(formData.get("approvalId") ?? "");
+  let customerId = "";
+  try {
+    await prisma.$transaction(async (tx) => {
+      const approval = await tx.creditApproval.findFirst({
+        where: {
+          id: approvalId,
+          businessId: actor.business.id,
+          status: "PENDING",
+        },
+      });
+      if (!approval) throw new Error("This request is no longer waiting for approval.");
+      const customer = await tx.customer.findFirst({
+        where: { id: approval.customerId, businessId: actor.business.id, active: true },
+      });
+      if (!customer) throw new Error("Customer was not found or is archived.");
+      customerId = customer.id;
+
+      const lines = (approval.items as unknown as ParsedCreditLine[] | null) ?? [];
+      const transaction = await persistApprovedCredit(tx, actor, {
+        customer,
+        totalTzs: approval.amountTzs,
+        dueDate: approval.dueDate,
+        description: approval.description,
+        lines,
+        idempotencyKey: `${approval.idempotencyKey}:approved`,
+      });
+
+      await tx.creditApproval.update({
+        where: { id: approval.id },
+        data: {
+          status: "APPROVED",
+          decidedById: actor.user.id,
+          decidedAt: new Date(),
+          creditId: transaction.id,
+        },
+      });
+      await writeAuditLog(
+        {
+          businessId: actor.business.id,
+          actorId: actor.user.id,
+          action: "CREDIT_APPROVED",
+          entityType: "CreditApproval",
+          entityId: approval.id,
+          description: "Owner approved a credit above the customer limit.",
+          afterData: {
+            creditId: transaction.id,
+            customerId: customer.id,
+            amount: approval.amountTzs,
+          },
+        },
+        tx,
+      );
+    });
+  } catch (error) {
+    console.error("Credit approval failed", error);
+    redirect("/credit?approval=error");
+  }
+
+  revalidatePath("/credit");
+  revalidatePath("/dashboard");
+  if (customerId) revalidatePath(`/customers/${customerId}`);
+  redirect("/credit?approval=approved");
+}
+
+export async function rejectCreditApprovalAction(formData: FormData): Promise<void> {
+  await assertSameOrigin();
+  const actor = await requireActor();
+  assertPermission(actor.membership.role, "manage_customers");
+  if (actor.membership.role !== "OWNER") redirect("/credit?approval=denied");
+
+  const approvalId = String(formData.get("approvalId") ?? "");
+  const updated = await prisma.creditApproval.updateMany({
+    where: { id: approvalId, businessId: actor.business.id, status: "PENDING" },
+    data: { status: "REJECTED", decidedById: actor.user.id, decidedAt: new Date() },
+  });
+  if (updated.count) {
+    await writeAuditLog({
+      businessId: actor.business.id,
+      actorId: actor.user.id,
+      action: "CREDIT_REJECTED",
+      entityType: "CreditApproval",
+      entityId: approvalId,
+      description: "Owner rejected a credit above the customer limit.",
+    });
+  }
+
+  revalidatePath("/credit");
+  redirect("/credit?approval=rejected");
+}

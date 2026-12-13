@@ -63,6 +63,18 @@ enum PaymentMethod {
   @@map("PaymentMethodV2")
 }
 
+enum ReminderMode {
+  SMS
+  FINAL_ONLY
+  NONE
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum ReminderKind {
   DUE_SOON
   DUE_TODAY
@@ -152,6 +164,7 @@ model Business {
   smsMessages        SmsMessage[]        @relation("BusinessSmsMessages")
   auditLogs          AuditLog[]          @relation("BusinessAuditLogs")
   billingPayments    BillingPayment[]   @relation("BusinessBillingPayments")
+  creditApprovals    CreditApproval[]   @relation("BusinessCreditApprovals")
 
   // Read-only compatibility mappings for the Stage 1 ledger. The Stage 2
   // application writes only the canonical models above; these preserve existing
@@ -191,6 +204,8 @@ model User {
   auditLogs                  AuditLog[]           @relation("AuditUser")
   sessions                   UserSession[]
   passwordResetTokens        PasswordResetToken[]
+  approvalsRequested         CreditApproval[]     @relation("ApprovalRequester")
+  approvalsDecided           CreditApproval[]     @relation("ApprovalDecider")
 
   legacyMemberships        LegacyBusinessMembership[] @relation("LegacyMembershipUser")
   legacyInvitedMemberships LegacyBusinessMembership[] @relation("LegacyMembershipInvitedBy")
@@ -263,7 +278,7 @@ model Customer {
   address           String?   @db.Text
   defaultDueDays    Int?
   creditLimit       Int?
-  reminderEnabled   Boolean   @default(true)
+  reminderMode      ReminderMode @default(SMS)
   reminderFrequency Int       @default(7)
   preferredLanguage Locale    @default(EN)
   notes             String?   @db.Text
@@ -278,6 +293,7 @@ model Customer {
   createdBy          User?               @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   updatedBy          User?               @relation("CustomerUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   creditTransactions CreditTransaction[] @relation("CustomerCreditTransactions")
+  creditApprovals    CreditApproval[]    @relation("CustomerCreditApprovals")
   payments           Payment[]           @relation("CustomerPayments")
   reminders          Reminder[]          @relation("CustomerReminders")
   smsMessages        SmsMessage[]        @relation("CustomerSmsMessages")
@@ -297,6 +313,31 @@ model Customer {
 
 /// Immutable customer credit. The app never updates amount/customer/date fields;
 /// corrections create a new row and mark this row REVERSED with the audit reason.
+model CreditApproval {
+  id             String         @id @default(uuid()) @db.Uuid
+  businessId     String         @db.Uuid
+  customerId     String         @db.Uuid
+  requestedById  String?        @db.Uuid
+  decidedById    String?        @db.Uuid
+  amountTzs      Int
+  dueDate        DateTime
+  description    String?        @db.Text
+  items          Json?
+  status         ApprovalStatus @default(PENDING)
+  creditId       String?        @db.Uuid
+  idempotencyKey String         @unique @db.VarChar(191)
+  createdAt      DateTime       @default(now())
+  decidedAt      DateTime?
+
+  business    Business  @relation("BusinessCreditApprovals", fields: [businessId], references: [id], onDelete: Restrict)
+  customer    Customer  @relation("CustomerCreditApprovals", fields: [customerId], references: [id], onDelete: Restrict)
+  requestedBy User?     @relation("ApprovalRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  decidedBy   User?     @relation("ApprovalDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([businessId, status, createdAt])
+  @@index([customerId, status])
+}
+
 model CreditTransaction {
   id                String          @id @default(uuid()) @db.Uuid
   businessId        String          @db.Uuid

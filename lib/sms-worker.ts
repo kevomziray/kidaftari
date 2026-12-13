@@ -45,18 +45,19 @@ export async function materializeDueReminders(limit = 50) {
       balanceTzs === null ||
       balanceTzs <= 0 ||
       !phoneNumber ||
-      !reminder.customer.reminderEnabled
+      reminder.customer.reminderMode === "NONE"
     ) {
       await prisma.reminder.update({
         where: { id: reminder.id },
         data: {
           status: "CANCELLED",
           processingAt: null,
-          failureReason: !reminder.customer.reminderEnabled
-            ? "Customer reminders are disabled."
-            : balanceTzs === null || balanceTzs <= 0
-              ? "Customer balance is settled."
-              : "Customer has no valid mobile number.",
+          failureReason:
+            reminder.customer.reminderMode === "NONE"
+              ? "Customer has asked for no SMS reminders."
+              : balanceTzs === null || balanceTzs <= 0
+                ? "Customer balance is settled."
+                : "Customer has no valid mobile number.",
         },
       });
       cancelled += 1;

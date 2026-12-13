@@ -1,4 +1,4 @@
-import type { Locale, Prisma } from "@prisma/client";
+import type { Locale, Prisma, ReminderMode } from "@prisma/client";
 import { addDays, dateAtTanzaniaHour } from "@/lib/dates";
 import { reminderText } from "@/lib/sms";
 import { getCustomerBalanceForBusiness } from "@/server/finance";
@@ -15,7 +15,7 @@ type ReminderBusiness = {
 type ReminderCustomer = {
   id: string;
   fullName: string;
-  reminderEnabled: boolean;
+  reminderMode: ReminderMode;
   preferredLanguage: Locale;
 };
 
@@ -36,27 +36,39 @@ function scheduledAt(dueDate: Date, daysOffset: number, time: string) {
 /** Durable reminder jobs are stored with the financial record, never in memory. */
 export async function scheduleCreditReminders(db: Prisma.TransactionClient, input: ScheduleInput) {
   const { business, dueDate, customer } = input;
-  if (!business.remindersEnabled || !customer.reminderEnabled || !dueDate) return;
+  if (!business.remindersEnabled || !dueDate) return;
+  if (customer.reminderMode === "NONE") return;
 
   const balance = await getCustomerBalanceForBusiness(business.id, customer.id, db);
   if (balance === null || balance <= 0) return;
 
-  const jobs = [
-    {
-      kind: "DUE_SOON" as const,
-      scheduledAt: scheduledAt(
-        dueDate,
-        -business.reminderDaysBeforeDue,
-        business.reminderLocalTime,
-      ),
-      idempotencyKey: `${input.creditTransactionId}:due-soon`,
-    },
-    {
-      kind: "DUE_TODAY" as const,
-      scheduledAt: scheduledAt(dueDate, 0, business.reminderLocalTime),
-      idempotencyKey: `${input.creditTransactionId}:due-today`,
-    },
-  ];
+  // A customer who accepts one notice gets a single message after the due
+  // date; everyone else follows the shop's normal schedule.
+  const jobs =
+    customer.reminderMode === "FINAL_ONLY"
+      ? [
+          {
+            kind: "OVERDUE" as const,
+            scheduledAt: scheduledAt(dueDate, 1, business.reminderLocalTime),
+            idempotencyKey: `${input.creditTransactionId}:final`,
+          },
+        ]
+      : [
+          {
+            kind: "DUE_SOON" as const,
+            scheduledAt: scheduledAt(
+              dueDate,
+              -business.reminderDaysBeforeDue,
+              business.reminderLocalTime,
+            ),
+            idempotencyKey: `${input.creditTransactionId}:due-soon`,
+          },
+          {
+            kind: "DUE_TODAY" as const,
+            scheduledAt: scheduledAt(dueDate, 0, business.reminderLocalTime),
+            idempotencyKey: `${input.creditTransactionId}:due-today`,
+          },
+        ];
 
   for (const job of jobs) {
     await db.reminder.upsert({

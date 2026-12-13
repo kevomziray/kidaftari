@@ -285,7 +285,8 @@ export function LandingPage() {
                 <p className="pricing-annual">{t.pricing.annual(tzs(plan.priceAnnualTzs))}</p>
               ) : null}
               <ul>
-                <li>{t.pricing.customers(plan.customerLimit)}</li>\n                <li>{t.pricing.users(plan.staffLimit)}</li>
+                <li>{t.pricing.customers(plan.customerLimit)}</li>\n{" "}
+                <li>{t.pricing.users(plan.staffLimit)}</li>
                 <li>{t.pricing.sms(plan.smsIncluded)}</li>
                 <li>{t.pricing.featureOne}</li>
                 <li>{t.pricing.featureTwo}</li>

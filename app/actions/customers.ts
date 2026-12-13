@@ -21,7 +21,7 @@ function parseCustomer(formData: FormData) {
     alternativePhone: formData.get("alternativePhone"),
     address: formData.get("address"),
     creditLimit: formData.get("creditLimit"),
-    reminderEnabled: formData.get("reminderEnabled") === "on",
+    reminderMode: formData.get("reminderMode") ?? "SMS",
     reminderFrequency: formData.get("reminderFrequency"),
     preferredLanguage: formData.get("preferredLanguage"),
     notes: formData.get("notes"),
@@ -103,7 +103,7 @@ export async function createCustomerAction(
           alternativePhone: normalized.alternativePhone,
           address: parsed.data.address || null,
           creditLimit: parsed.data.creditLimit ?? null,
-          reminderEnabled: parsed.data.reminderEnabled,
+          reminderMode: parsed.data.reminderMode,
           reminderFrequency: parsed.data.reminderFrequency,
           preferredLanguage: parsed.data.preferredLanguage,
           notes: parsed.data.notes || null,
@@ -166,7 +166,7 @@ export async function updateCustomerAction(
       if (!before) throw new CustomerActionError("Customer was not found or is inactive.");
       if (actor.membership.role !== "OWNER") {
         const limitChanged = (before.creditLimit ?? null) !== (parsed.data.creditLimit ?? null);
-        const reminderChanged = before.reminderEnabled !== parsed.data.reminderEnabled;
+        const reminderChanged = before.reminderMode !== parsed.data.reminderMode;
         if (limitChanged || reminderChanged) {
           throw new CustomerActionError(
             "Only the owner can change the credit limit or the reminder setting.",
@@ -182,7 +182,7 @@ export async function updateCustomerAction(
           alternativePhone: normalized.alternativePhone,
           address: parsed.data.address || null,
           creditLimit: parsed.data.creditLimit ?? null,
-          reminderEnabled: parsed.data.reminderEnabled,
+          reminderMode: parsed.data.reminderMode,
           reminderFrequency: parsed.data.reminderFrequency,
           preferredLanguage: parsed.data.preferredLanguage,
           notes: parsed.data.notes || null,

@@ -83,14 +83,14 @@ describe("SMS credits", () => {
     });
   });
 
-it("counts the owner against the seat limit", async () => {
+  it("counts the owner against the seat limit", async () => {
     vi.mocked(prisma.user.count).mockResolvedValue(2);
     await expect(staffAllowance("b1", "FREE")).resolves.toEqual({
       used: 2,
       limit: 2,
       allowed: false,
     });
-    vi.mocked(prisma.user.count).mockResolvedValue(6);
+    vi.mocked(prisma.user.count).mockResolvedValue(4);
     await expect(staffAllowance("b1", "STARTER")).resolves.toMatchObject({ allowed: true });
   });
   it("grants the monthly allowance once 30 days have passed", async () => {

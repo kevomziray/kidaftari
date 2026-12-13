@@ -3,7 +3,13 @@ import { BillingActions } from "@/components/billing/billing-actions";
 import { FlashMessage } from "@/components/flash-message";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
-import { ensureMonthlyCredits, getBillingOverview, PLANS, staffAllowance, TOPUPS } from "@/lib/billing";
+import {
+  ensureMonthlyCredits,
+  getBillingOverview,
+  PLANS,
+  staffAllowance,
+  TOPUPS,
+} from "@/lib/billing";
 import { track } from "@/lib/analytics";
 import { formatDate, formatTzs } from "@/lib/formatters";
 import { requirePermission } from "@/lib/tenant";

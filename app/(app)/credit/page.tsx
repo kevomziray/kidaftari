@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { approveCreditApprovalAction, rejectCreditApprovalAction } from "@/app/actions/ledger";
+import { FlashMessage } from "@/components/flash-message";
+import { Card } from "@/components/ui/card";
+import { prisma } from "@/lib/prisma";
 import { EmptyState } from "@/components/empty-state";
 import { FinancialStatusBadge } from "@/components/financial-status-badge";
 import { PageHeader } from "@/components/page-header";
@@ -33,7 +37,7 @@ function creditHref(input: { q?: string; filter?: CreditFilter }) {
 export default async function CreditPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; filter?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; filter?: string; page?: string; approval?: string }>;
 }) {
   const actor = await requireActor();
   const params = await searchParams;
@@ -42,6 +46,28 @@ export default async function CreditPage({
   const page = parsePage(params.page);
   const credits = await getCreditList(actor.business.id, { q: query, filter, page });
   const hasFilters = Boolean(query) || filter !== "all";
+  const approvals =
+    actor.membership.role === "OWNER"
+      ? await prisma.creditApproval.findMany({
+          where: { businessId: actor.business.id, status: "PENDING" },
+          orderBy: { createdAt: "asc" },
+          take: 10,
+          include: {
+            customer: { select: { fullName: true, customerNumber: true } },
+            requestedBy: { select: { name: true } },
+          },
+        })
+      : [];
+  const approvalFlash =
+    params.approval === "approved"
+      ? { tone: "success" as const, text: "Credit approved and recorded." }
+      : params.approval === "rejected"
+        ? { tone: "info" as const, text: "Request rejected." }
+        : params.approval === "denied"
+          ? { tone: "warning" as const, text: "Only the owner can approve these requests." }
+          : params.approval === "error"
+            ? { tone: "warning" as const, text: "That request could not be approved." }
+            : null;
 
   return (
     <>
@@ -54,6 +80,45 @@ export default async function CreditPage({
           </Link>
         }
       />
+      {approvalFlash ? (
+        <FlashMessage message={approvalFlash.text} tone={approvalFlash.tone} />
+      ) : null}
+      {approvals.length ? (
+        <Card>
+          <div className="card-heading">
+            <h2>Waiting for your approval</h2>
+          </div>
+          <ul className="approval-list">
+            {approvals.map((approval) => (
+              <li key={approval.id}>
+                <div>
+                  <strong>{approval.customer.fullName}</strong>{" "}
+                  <span className="row-subtitle">{approval.customer.customerNumber}</span>
+                  <p className="row-subtitle">
+                    {formatTzs(approval.amountTzs)} · due {formatDate(approval.dueDate)} · asked by{" "}
+                    {approval.requestedBy?.name ?? "staff"}
+                    {approval.description ? ` · ${approval.description}` : ""}
+                  </p>
+                </div>
+                <div className="approval-actions">
+                  <form action={approveCreditApprovalAction}>
+                    <input type="hidden" name="approvalId" value={approval.id} />
+                    <button className="btn-primary product-restore" type="submit">
+                      Approve
+                    </button>
+                  </form>
+                  <form action={rejectCreditApprovalAction}>
+                    <input type="hidden" name="approvalId" value={approval.id} />
+                    <button className="btn-secondary product-restore" type="submit">
+                      Reject
+                    </button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
       <section className="customer-list-controls" aria-label="Credit search and filters">
         <form className="search-form">
           <input

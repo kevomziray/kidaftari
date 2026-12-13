@@ -2476,3 +2476,31 @@ button:disabled {
     display: block;
   }
 }
+
+/* Owner credit approvals */
+.approval-list {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.approval-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #eef0f2;
+}
+.approval-list li:first-child {
+  border-top: 0;
+}
+.approval-list p {
+  margin: 4px 0 0;
+}
+.approval-actions {
+  display: flex;
+  gap: 8px;
+}

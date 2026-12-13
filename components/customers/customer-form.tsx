@@ -15,7 +15,7 @@ type CustomerFormValues = {
   alternativePhone: string | null;
   address: string | null;
   creditLimit: number | null;
-  reminderEnabled: boolean;
+  reminderMode: "SMS" | "FINAL_ONLY" | "NONE";
   reminderFrequency: number;
   preferredLanguage: "EN" | "SW";
   notes: string | null;
@@ -101,16 +101,18 @@ export function CustomerForm({ customer }: { customer?: CustomerFormValues }) {
         </label>
       </div>
       <div className="reminder-settings">
-        <label className="checkbox-field">
-          <input
-            name="reminderEnabled"
-            type="checkbox"
-            defaultChecked={customer?.reminderEnabled ?? true}
-          />
-          <span>
-            <strong>Enable reminders</strong>
-            <small>Allow automatic payment reminders for this customer.</small>
-          </span>
+        <label className="field">
+          <span>SMS reminders</span>
+          <select name="reminderMode" defaultValue={customer?.reminderMode ?? "SMS"}>
+            <option value="SMS">Send reminders by SMS</option>
+            <option value="FINAL_ONLY">Final notice only</option>
+            <option value="NONE">No SMS</option>
+          </select>
+          <small className="field-hint">
+            With no SMS the debt still appears on your dashboard; the customer is just never texted.
+            Only the owner can change this.
+          </small>
+          <FieldError state={state} name="reminderMode" />
         </label>
         <label className="field compact-field">
           <span>Reminder frequency</span>
