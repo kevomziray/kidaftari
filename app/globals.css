@@ -2610,3 +2610,9 @@ button:disabled {
     padding-bottom: calc(88px + env(safe-area-inset-bottom));
   }
 }
+
+.install-help {
+  color: #103e4d !important;
+  font-weight: 600;
+  line-height: 1.45;
+}

@@ -12,14 +12,10 @@ type Mode = "prompt" | "ios" | "manual";
 const DISMISS_KEY = "kredoo_install_dismissed_at";
 const DISMISS_DAYS = 7;
 
-/**
- * Floats above the bottom navigation so it is actually seen. Chrome fires an
- * install event when it is ready; when it withholds one (or on iOS) the banner
- * still explains how to install, so installation is never a hidden feature.
- */
 export function InstallPrompt() {
   const [mode, setMode] = useState<Mode | null>(null);
   const [deferred, setDeferred] = useState<InstallEvent | null>(null);
+  const [help, setHelp] = useState(false);
 
   useEffect(() => {
     const dismissedAt = Number(window.localStorage.getItem(DISMISS_KEY) ?? 0);
@@ -46,11 +42,10 @@ export function InstallPrompt() {
     window.addEventListener("beforeinstallprompt", handler);
     window.addEventListener("appinstalled", installed);
 
-    // Chrome can withhold the event on a first visit; show the manual route
-    // rather than nothing.
+    // Chrome may never offer the event; show the manual route all the same.
     const fallback = window.setTimeout(() => {
       setMode((current) => current ?? "manual");
-    }, 4000);
+    }, 2500);
 
     return () => {
       window.clearTimeout(fallback);
@@ -65,7 +60,10 @@ export function InstallPrompt() {
   }
 
   async function install() {
-    if (!deferred) return;
+    if (!deferred) {
+      setHelp(true);
+      return;
+    }
     await deferred.prompt();
     await deferred.userChoice;
     setMode(null);
@@ -80,17 +78,23 @@ export function InstallPrompt() {
         <span>
           {mode === "ios"
             ? "Bonyeza Share, kisha Add to Home Screen."
-            : mode === "prompt"
+            : deferred
               ? "Ifungue kama app, moja kwa moja kutoka skrini ya nyumbani."
-              : "Menyu ya browser → Install app, au Add to Home screen."}
+              : "Bonyeza Install kwa maelekezo ya browser yako."}
         </span>
+        {help ? (
+          <span className="install-help">
+            Chrome: aikoni ya install kwenye address bar, au menyu ⋮ → Install KREDOO. Edge: ⋯ →
+            Apps → Install this site as an app.
+          </span>
+        ) : null}
       </div>
       <div className="install-actions">
-        {mode === "prompt" ? (
+        {mode === "ios" ? null : (
           <button className="btn-primary product-restore" type="button" onClick={install}>
             Install
           </button>
-        ) : null}
+        )}
         <button className="btn-secondary product-restore" type="button" onClick={dismiss}>
           Baadaye
         </button>
