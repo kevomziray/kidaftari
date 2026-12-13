@@ -1,0 +1,46 @@
+{
+  "name": "KREDOO — Daftari la Deni",
+  "short_name": "KREDOO",
+  "description": "Daftari la deni la kidijitali kwa biashara za Tanzania.",
+  "lang": "sw",
+  "dir": "ltr",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5f7f8",
+  "theme_color": "#103e4d",
+  "categories": ["business", "finance", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ongeza mteja",
+      "short_name": "Mteja",
+      "url": "/customers/new"
+    },
+    {
+      "name": "Andika deni",
+      "short_name": "Deni",
+      "url": "/credits/new"
+    }
+  ]
+}
