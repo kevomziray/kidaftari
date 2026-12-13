@@ -1,6 +1,6 @@
 import type { Locale, Prisma, ReminderMode } from "@prisma/client";
 import { addDays, dateAtTanzaniaHour } from "@/lib/dates";
-import { reminderText } from "@/lib/sms";
+import { finalNoticeText, reminderText } from "@/lib/sms";
 import { getCustomerBalanceForBusiness } from "@/server/finance";
 
 type ReminderBusiness = {
@@ -79,13 +79,22 @@ export async function scheduleCreditReminders(db: Prisma.TransactionClient, inpu
         creditTransactionId: input.creditTransactionId,
         kind: job.kind,
         scheduledAt: job.scheduledAt < new Date() ? new Date() : job.scheduledAt,
-        message: reminderText(
-          customer.preferredLanguage,
-          business.businessName,
-          customer.fullName,
-          balance,
-          dueDate,
-        ),
+        message:
+          job.kind === "OVERDUE"
+            ? finalNoticeText(
+                customer.preferredLanguage,
+                business.businessName,
+                customer.fullName,
+                balance,
+                dueDate,
+              )
+            : reminderText(
+                customer.preferredLanguage,
+                business.businessName,
+                customer.fullName,
+                balance,
+                dueDate,
+              ),
         idempotencyKey: job.idempotencyKey,
         createdById: input.createdById ?? null,
       },

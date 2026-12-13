@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { writeAuditLog } from "@/lib/audit";
+import { notifyOwnerOfApproval } from "@/lib/approvals";
 import { MAX_TZS_AMOUNT } from "@/lib/constants";
 import { assertSameOrigin } from "@/lib/csrf";
 import { addDays, dateFromInput, todayInTanzania } from "@/lib/dates";
@@ -109,6 +110,7 @@ export async function recordCreditAction(_: ActionState, formData: FormData): Pr
     | { kind: "created"; transaction: { customerId: string }; created: boolean }
     | { kind: "pending"; customerId: string };
   let result: CreditOutcome;
+  let pendingCustomerName = "";
   try {
     result = await prisma.$transaction(async (tx) => {
       const customer = await tx.customer.findFirst({
@@ -155,6 +157,7 @@ export async function recordCreditAction(_: ActionState, formData: FormData): Pr
               },
               update: {},
             });
+            pendingCustomerName = customer.fullName;
             return { kind: "pending" as const, customerId: customer.id };
           }
         }
@@ -217,6 +220,12 @@ export async function recordCreditAction(_: ActionState, formData: FormData): Pr
     return actionError(error);
   }
   if (result.kind === "pending") {
+    void notifyOwnerOfApproval({
+      businessId: actor.business.id,
+      customerName: pendingCustomerName,
+      amountTzs: totalTzs,
+      requestedByName: actor.user.name,
+    });
     revalidatePath("/credit");
     return {
       message: "This credit is above the customer's limit. It was sent to the owner to approve.",

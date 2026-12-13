@@ -234,3 +234,26 @@ export async function queuePaymentConfirmation(
     update: {},
   });
 }
+
+/**
+ * The single notice sent to customers who accept exactly one reminder. It reads
+ * as a last notice rather than a routine nudge, in the customer's language.
+ */
+export function finalNoticeText(
+  locale: Locale,
+  businessName: string,
+  customerName: string,
+  balanceTzs: number,
+  dueDate?: Date | null,
+) {
+  const due = dueDate
+    ? new Intl.DateTimeFormat(locale === "SW" ? "sw-TZ" : "en-TZ", {
+        day: "numeric",
+        month: "short",
+      }).format(dueDate)
+    : null;
+  if (locale === "SW") {
+    return `${businessName}: ${customerName}, salio lako la ${formatTzs(balanceTzs)}${due ? ` lililodaiwa ${due}` : ""} limechelewa. Tafadhali lipa leo. Asante.`;
+  }
+  return `${businessName}: ${customerName}, your balance of ${formatTzs(balanceTzs)}${due ? ` due ${due}` : ""} is now overdue. Please pay today. Thank you.`;
+}
