@@ -602,6 +602,7 @@ model BillingPayment {
   status            BillingStatus  @default(PENDING)
   provider          String         @default("manual")
   providerReference String?        @unique @db.VarChar(191)
+  providerEventId   String?        @unique @db.VarChar(191)
   externalId        String         @unique @db.VarChar(191)
   payerPhone        String?        @db.VarChar(32)
   paidAt            DateTime?
@@ -660,6 +661,20 @@ model PlatformSession {
 
   @@index([adminId, expiresAt])
   @@index([expiresAt])
+}
+
+/// Singleton row holding the active payment gateway and its credentials.
+/// Secrets are stored encrypted; the admin panel never shows them back.
+model PaymentGatewaySetting {
+  id                     String   @id @default("singleton") @db.VarChar(32)
+  provider               String   @default("manual") @db.VarChar(32)
+  baseUrl                String?  @db.VarChar(255)
+  apiTokenEncrypted      String?  @db.Text
+  signingSecretEncrypted String?  @db.Text
+  updatedById            String?  @db.Uuid
+  updatedAt              DateTime @updatedAt
+
+  @@map("PaymentGatewaySetting")
 }
 
 /// Lightweight product analytics. Used to measure the signup -> limit -> upgrade

@@ -8,6 +8,8 @@ import { assertPermission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { requireActor } from "@/lib/tenant";
 import { PLANS, TOPUPS } from "@/lib/billing";
+import { getPaymentGateway, primaryOrigin } from "@/lib/payments/config";
+import { initiatePalmPesaPayment } from "@/lib/payments/palmpesa";
 import { azamPayConfigured } from "@/lib/payments/azampay";
 import { initiateAzamPayCheckout } from "@/lib/payments/azampay";
 import { track } from "@/lib/analytics";
@@ -22,8 +24,18 @@ async function startPayment(input: {
   amountTzs: number;
   phone: string | null;
   description: string;
+  businessName: string;
+  businessEmail: string | null;
 }) {
   const externalId = randomUUID();
+  const gateway = await getPaymentGateway();
+  const canCollect =
+    Boolean(input.phone) &&
+    (gateway.provider === "palmpesa"
+      ? Boolean(gateway.apiToken)
+      : gateway.provider === "azampay"
+        ? azamPayConfigured()
+        : false);
   const payment = await prisma.billingPayment.create({
     data: {
       businessId: input.businessId,
@@ -34,30 +46,44 @@ async function startPayment(input: {
       amountTzs: input.amountTzs,
       payerPhone: input.phone,
       externalId,
-      provider: azamPayConfigured() ? "azampay" : "manual",
+      provider: canCollect ? gateway.provider : "manual",
     },
   });
 
   await track("payment_started", {
     businessId: input.businessId,
-    metadata: { purpose: input.purpose, amountTzs: input.amountTzs, manual: !azamPayConfigured() },
+    metadata: { purpose: input.purpose, amountTzs: input.amountTzs, manual: !canCollect },
   });
 
-  if (!azamPayConfigured() || !input.phone) {
+  if (!canCollect || !input.phone) {
     return { payment, checkout: null, manual: true };
   }
 
   try {
-    const checkout = await initiateAzamPayCheckout({
-      amountTzs: input.amountTzs,
-      externalId,
-      phone: input.phone,
-      description: input.description,
-    });
-    if (checkout.reference) {
+    const checkout =
+      gateway.provider === "palmpesa"
+        ? await initiatePalmPesaPayment({
+            baseUrl: gateway.baseUrl,
+            apiToken: gateway.apiToken ?? "",
+            transactionId: externalId,
+            amountTzs: input.amountTzs,
+            phone: input.phone,
+            name: input.businessName,
+            email: input.businessEmail ?? "billing@kredoo.avast.co.tz",
+            callbackUrl: `${primaryOrigin()}/api/payments/palmpesa/callback`,
+            remarks: input.description,
+          })
+        : await initiateAzamPayCheckout({
+            amountTzs: input.amountTzs,
+            externalId,
+            phone: input.phone,
+            description: input.description,
+          });
+    const reference = "orderId" in checkout ? checkout.orderId : checkout.reference;
+    if (reference) {
       await prisma.billingPayment.update({
         where: { id: payment.id },
-        data: { providerReference: checkout.reference },
+        data: { providerReference: reference },
       });
     }
     return { payment, checkout, manual: false };
@@ -87,6 +113,8 @@ export async function startSubscriptionAction(formData: FormData) {
     plan,
     amountTzs: cycle === "ANNUAL" ? PLANS[plan].priceAnnualTzs : PLANS[plan].priceTzs,
     phone,
+    businessName: actor.business.businessName,
+    businessEmail: actor.business.businessEmail,
     description: `Kredoo ${PLANS[plan].name} subscription`,
   });
 
@@ -111,6 +139,8 @@ export async function startTopupAction(formData: FormData) {
     credits: pack.credits,
     amountTzs: pack.amountTzs,
     phone,
+    businessName: actor.business.businessName,
+    businessEmail: actor.business.businessEmail,
     description: `Kredoo ${pack.credits} SMS credits`,
   });
 
