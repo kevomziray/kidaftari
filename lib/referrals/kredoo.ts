@@ -77,8 +77,50 @@ export async function resolveKredooCode(code: string) {
   return resolveCode(KREDOO_PROGRAM, code);
 }
 
-export async function attributeKredooSignup(businessId: string, code: string) {
+function phoneKey(value: string | null | undefined) {
+  const digits = (value ?? "").replace(/\D/g, "");
+  return digits.length >= 9 ? digits.slice(-9) : "";
+}
+
+/**
+ * Attributes a shop to a referrer unless the two shops look like the same
+ * owner (shared phone or email), which is how self-referral farming starts.
+ */
+export async function attributeKredooSignup(
+  businessId: string,
+  code: string,
+  contact?: { phone?: string | null; email?: string | null },
+) {
   await prepare();
+  const resolved = await resolveCode(KREDOO_PROGRAM, code);
+  if (!resolved) return null;
+
+  if (contact?.phone || contact?.email) {
+    const [referrer, owner] = await Promise.all([
+      prisma.business.findUnique({
+        where: { id: resolved.participantId },
+        select: { businessPhone: true, businessEmail: true },
+      }),
+      prisma.user.findFirst({
+        where: { businessId: resolved.participantId, role: "OWNER" },
+        select: { phone: true, email: true },
+      }),
+    ]);
+
+    const newPhone = phoneKey(contact.phone);
+    const samePhone =
+      newPhone !== "" &&
+      [referrer?.businessPhone, owner?.phone].some((value) => phoneKey(value) === newPhone);
+    const newEmail = contact.email?.trim().toLowerCase() ?? "";
+    const sameEmail =
+      newEmail !== "" &&
+      [referrer?.businessEmail, owner?.email].some(
+        (value) => (value ?? "").trim().toLowerCase() === newEmail,
+      );
+
+    if (samePhone || sameEmail) return null;
+  }
+
   return attribute({ programId: KREDOO_PROGRAM, refereeId: businessId, code });
 }
 

@@ -74,7 +74,10 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
       const store = await cookies();
       const referralCode = store.get("kredoo_ref")?.value;
       if (referralCode) {
-        await attributeKredooSignup(createdBusinessId, referralCode);
+        await attributeKredooSignup(createdBusinessId, referralCode, {
+          phone: identifier.phone ?? null,
+          email: identifier.email ?? null,
+        });
         store.delete("kredoo_ref");
       }
     } catch (error) {

@@ -73,7 +73,13 @@ export async function resolveCode(programId: ProgramId, rawCode: string) {
 export async function attribute(input: AttributeInput) {
   const program = await prisma.referralProgram.findUnique({
     where: { id: input.programId },
-    select: { active: true, rewardReferrerUnits: true, rewardRefereeUnits: true },
+    select: {
+      active: true,
+      rewardReferrerUnits: true,
+      rewardRefereeUnits: true,
+      refereeGrantOnJoin: true,
+      monthlyRewardCap: true,
+    },
   });
   if (!program?.active) return null;
 
@@ -87,8 +93,19 @@ export async function attribute(input: AttributeInput) {
   });
   if (existing) return null;
 
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const recentReferrals = await prisma.referral.count({
+    where: {
+      programId: input.programId,
+      referrerId: resolved.participantId,
+      createdAt: { gte: since },
+      status: { not: "REVERSED" },
+    },
+  });
+  const overCap = recentReferrals >= program.monthlyRewardCap;
+
   try {
-    return await prisma.referral.create({
+    const referral = await prisma.referral.create({
       data: {
         programId: input.programId,
         code: resolved.code,
@@ -96,8 +113,29 @@ export async function attribute(input: AttributeInput) {
         refereeId: input.refereeId,
         rewardReferrerUnits: program.rewardReferrerUnits,
         rewardRefereeUnits: program.rewardRefereeUnits,
+        ...(overCap ? { status: "CAPPED" as const, note: "Monthly reward cap reached." } : {}),
       },
     });
+
+    // The newcomer's share is a welcome bonus, granted at signup so the promise
+    // on the dashboard is true. The referrer is still paid only after a payment.
+    if (!overCap && program.refereeGrantOnJoin) {
+      try {
+        await adapterFor(input.programId).grant(input.refereeId, program.rewardRefereeUnits, {
+          reason: "referral_referee_join",
+          referralId: referral.id,
+        });
+        await prisma.referral.update({
+          where: { id: referral.id },
+          data: { refereeGrantedAt: new Date() },
+        });
+        return { ...referral, refereeGrantedAt: new Date() };
+      } catch (error) {
+        // Leave it ungranted; vesting will give it later.
+        console.error("Newcomer referral bonus failed", referral.id, error);
+      }
+    }
+    return referral;
   } catch {
     // Unique constraint: the same participant cannot be referred twice.
     return null;
@@ -108,11 +146,7 @@ export async function attribute(input: AttributeInput) {
  * A successful payment qualifies a pending referral and starts the vesting
  * clock. Rewards are never granted at signup.
  */
-export async function qualify(
-  programId: ProgramId,
-  refereeId: ParticipantId,
-  amountTzs: number,
-) {
+export async function qualify(programId: ProgramId, refereeId: ParticipantId, amountTzs: number) {
   const program = await prisma.referralProgram.findUnique({
     where: { id: programId },
   });
@@ -164,10 +198,12 @@ export async function vestDue(now = new Date()) {
         reason: "referral_referrer",
         referralId: referral.id,
       });
-      await adapter.grant(referral.refereeId, referral.rewardRefereeUnits, {
-        reason: "referral_referee",
-        referralId: referral.id,
-      });
+      if (!referral.refereeGrantedAt) {
+        await adapter.grant(referral.refereeId, referral.rewardRefereeUnits, {
+          reason: "referral_referee",
+          referralId: referral.id,
+        });
+      }
       await prisma.referral.update({
         where: { id: referral.id },
         data: { status: "REWARDED", rewardedAt: new Date() },
@@ -190,10 +226,12 @@ export async function reverse(referralId: string, note: string) {
     reason: "referral_reversed",
     referralId: referral.id,
   });
-  await adapter.reverse(referral.refereeId, referral.rewardRefereeUnits, {
-    reason: "referral_reversed",
-    referralId: referral.id,
-  });
+  if (referral.refereeGrantedAt) {
+    await adapter.reverse(referral.refereeId, referral.rewardRefereeUnits, {
+      reason: "referral_reversed",
+      referralId: referral.id,
+    });
+  }
 
   return prisma.referral.update({
     where: { id: referral.id },

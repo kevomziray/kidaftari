@@ -118,7 +118,9 @@ export default async function AdminReferralsPage({
             </table>
           </div>
         ) : (
-          <p className="row-subtitle">No referrals yet. Share links appear on each shop dashboard.</p>
+          <p className="row-subtitle">
+            No referrals yet. Share links appear on each shop dashboard.
+          </p>
         )}
       </Card>
     </>

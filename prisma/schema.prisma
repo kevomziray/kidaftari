@@ -148,6 +148,10 @@ model Business {
   nextCustomerNumber          Int       @default(1)
   plan                        Plan      @default(FREE)
   planRenewsAt                DateTime?
+  /// Set once the 7-day and 1-day renewal texts have been sent for this period.
+  renewalReminder7At          DateTime?
+  renewalReminder1At          DateTime?
+  planDowngradedAt            DateTime?
   /// Prepaid SMS wallet. One credit sends one message.
   smsCredits                  Int       @default(5)
   creditsRenewedAt            DateTime  @default(now())
@@ -695,6 +699,7 @@ model ReferralProgram {
   vestingDays           Int        @default(14)
   monthlyRewardCap      Int        @default(10)
   minQualifyingAmountTzs Int       @default(2500)
+  refereeGrantOnJoin     Boolean   @default(true)
   active                Boolean    @default(true)
   createdAt             DateTime   @default(now())
 
@@ -727,6 +732,7 @@ model Referral {
   rewardRefereeUnits  Int
   qualifiedAt        DateTime?
   vestAt             DateTime?
+  refereeGrantedAt   DateTime?
   rewardedAt         DateTime?
   reversedAt         DateTime?
   note               String?        @db.VarChar(255)

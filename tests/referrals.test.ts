@@ -97,6 +97,35 @@ describe("attribution", () => {
     );
   });
 
+  it("grants the newcomer bonus at signup when the programme allows it", async () => {
+    vi.mocked(prisma.referralProgram.findUnique).mockResolvedValue({
+      active: true,
+      rewardReferrerUnits: 100,
+      rewardRefereeUnits: 50,
+      refereeGrantOnJoin: true,
+      monthlyRewardCap: 10,
+    } as never);
+    vi.mocked(prisma.referralCode.findFirst).mockResolvedValue({
+      code: "ABC2345",
+      participantId: "referrer-1",
+    } as never);
+    vi.mocked(prisma.referral.findFirst).mockResolvedValue(null);
+    vi.mocked(prisma.referral.count).mockResolvedValue(0);
+    vi.mocked(prisma.referral.create).mockResolvedValue({ id: "ref-9" } as never);
+    vi.mocked(prisma.referral.update).mockResolvedValue({} as never);
+    grant.mockResolvedValue(undefined);
+
+    await attribute({ programId: PROGRAM, refereeId: "referee-9", code: "ABC2345" });
+    expect(grant).toHaveBeenCalledWith(
+      "referee-9",
+      50,
+      expect.objectContaining({ referralId: "ref-9", reason: "referral_referee_join" }),
+    );
+    expect(prisma.referral.update).toHaveBeenCalledWith({
+      where: { id: "ref-9" },
+      data: { refereeGrantedAt: expect.any(Date) },
+    });
+  });
   it("does not reward the same participant twice", async () => {
     vi.mocked(prisma.referralProgram.findUnique).mockResolvedValue({
       active: true,
@@ -182,8 +211,16 @@ describe("vesting", () => {
 
     await expect(vestDue()).resolves.toBe(1);
     expect(grant).toHaveBeenCalledTimes(2);
-    expect(grant).toHaveBeenCalledWith("referrer-1", 100, expect.objectContaining({ referralId: "ref-1" }));
-    expect(grant).toHaveBeenCalledWith("referee-1", 50, expect.objectContaining({ referralId: "ref-1" }));
+    expect(grant).toHaveBeenCalledWith(
+      "referrer-1",
+      100,
+      expect.objectContaining({ referralId: "ref-1" }),
+    );
+    expect(grant).toHaveBeenCalledWith(
+      "referee-1",
+      50,
+      expect.objectContaining({ referralId: "ref-1" }),
+    );
     expect(prisma.referral.update).toHaveBeenCalledWith({
       where: { id: "ref-1" },
       data: expect.objectContaining({ status: "REWARDED" }),

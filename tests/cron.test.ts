@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/sms-worker", () => ({ runReminderAndSmsWorker: vi.fn() }));
 vi.mock("@/lib/referrals/kredoo", () => ({ vestKredooReferrals: vi.fn() }));
+vi.mock("@/lib/renewals", () => ({ runRenewalCycle: vi.fn() }));
 
 import { GET, POST } from "@/app/api/cron/route";
 import { runReminderAndSmsWorker } from "@/lib/sms-worker";

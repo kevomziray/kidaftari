@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { safeEqual } from "@/lib/security";
 import { runReminderAndSmsWorker } from "@/lib/sms-worker";
 import { vestKredooReferrals } from "@/lib/referrals/kredoo";
+import { runRenewalCycle } from "@/lib/renewals";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -42,6 +43,11 @@ async function handle(request: Request) {
       await vestKredooReferrals();
     } catch (error) {
       console.error("Referral vesting failed", error);
+    }
+    try {
+      await runRenewalCycle();
+    } catch (error) {
+      console.error("Renewal cycle failed", error);
     }
     return NextResponse.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
   } catch (error) {

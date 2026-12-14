@@ -12,6 +12,11 @@ import { requireActor } from "@/lib/tenant";
 export default async function DashboardPage() {
   const actor = await requireActor();
   const data = await getDashboardData(actor.business.id);
+  const renewsAt = actor.business.planRenewsAt;
+  const renewalDays =
+    actor.business.plan !== "FREE" && renewsAt
+      ? Math.ceil((renewsAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000))
+      : null;
   const [referralCode, referralStats] = await Promise.all([
     kredooReferralCode(actor.business.id),
     kredooReferralStats(actor.business.id),
@@ -49,6 +54,16 @@ export default async function DashboardPage() {
           No SMS credits left, so reminders and payment confirmations will not send.{" "}
           <Link href="/billing" className="notice-link">
             Top up SMS
+          </Link>
+        </p>
+      ) : null}
+      {renewalDays !== null ? (
+        <p className={renewalDays <= 1 ? "notice notice-warning" : "notice"}>
+          {renewalDays < 0
+            ? "Your plan is past its renewal date and is in its grace period. Pay in Billing to keep it."
+            : `Your ${PLANS[actor.business.plan].name} plan renews in ${renewalDays} day${renewalDays === 1 ? "" : "s"}.`}{" "}
+          <Link href="/billing" className="notice-link">
+            Renew now
           </Link>
         </p>
       ) : null}

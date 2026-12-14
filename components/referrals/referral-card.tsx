@@ -37,8 +37,8 @@ export function ReferralCard({
       <div>
         <strong>Share KREDOO, earn SMS</strong>
         <span>
-          A shop that joins with your link gets 50 SMS credits. When it makes its first payment,
-          you both earn more — 100 for you.
+          A shop that joins with your link gets 50 SMS credits. When it makes its first payment, you
+          both earn more — 100 for you.
         </span>
         <code className="referral-link">{link}</code>
         <span className="row-subtitle">

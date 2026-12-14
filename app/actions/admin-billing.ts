@@ -30,6 +30,10 @@ export async function setBusinessPlanAction(formData: FormData) {
     data: {
       plan,
       ...(allowance ? { smsCredits: { increment: allowance }, creditsRenewedAt: new Date() } : {}),
+      planRenewsAt: plan === "FREE" ? null : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      renewalReminder7At: null,
+      renewalReminder1At: null,
+      planDowngradedAt: null,
     },
   });
   await writePlatformAudit({
