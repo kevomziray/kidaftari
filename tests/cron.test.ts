@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/heartbeat", () => ({ recordCronRun: vi.fn() }));
 vi.mock("@/lib/sms-worker", () => ({ runReminderAndSmsWorker: vi.fn() }));
 vi.mock("@/lib/referrals/kredoo", () => ({ vestKredooReferrals: vi.fn() }));
 vi.mock("@/lib/renewals", () => ({ runRenewalCycle: vi.fn() }));

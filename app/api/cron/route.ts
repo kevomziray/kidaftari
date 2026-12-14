@@ -3,6 +3,7 @@ import { safeEqual } from "@/lib/security";
 import { runReminderAndSmsWorker } from "@/lib/sms-worker";
 import { vestKredooReferrals } from "@/lib/referrals/kredoo";
 import { runRenewalCycle } from "@/lib/renewals";
+import { recordCronRun } from "@/lib/heartbeat";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -39,6 +40,7 @@ async function handle(request: Request) {
 
   try {
     const result = await runReminderAndSmsWorker();
+    await recordCronRun("ok");
     try {
       await vestKredooReferrals();
     } catch (error) {
@@ -53,6 +55,7 @@ async function handle(request: Request) {
   } catch (error) {
     // Log the cause for the operator, but never return provider or database detail.
     console.error("Reminder/SMS worker run failed", error);
+    await recordCronRun("error", error instanceof Error ? error.message : "unknown");
     return NextResponse.json({ error: "Worker run failed." }, { status: 500 });
   }
 }

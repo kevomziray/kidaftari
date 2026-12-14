@@ -249,7 +249,11 @@ export async function deletePaymentAction(formData: FormData): Promise<void> {
     entityType: "BillingPayment",
     entityId: payment.id,
     description: "Unpaid payment record deleted.",
-    metadata: { amountTzs: payment.amountTzs, status: payment.status, businessId: payment.businessId },
+    metadata: {
+      amountTzs: payment.amountTzs,
+      status: payment.status,
+      businessId: payment.businessId,
+    },
   });
 
   revalidatePath("/admin/businesses");

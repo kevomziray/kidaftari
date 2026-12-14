@@ -745,6 +745,18 @@ model Referral {
   @@index([status, vestAt])
 }
 
+/// One row per background job, so /api/health can tell whether the scheduler
+/// is still running. A working app with a dead worker is still broken.
+model ServiceHeartbeat {
+  id        String   @id @db.VarChar(32)
+  lastRunAt DateTime
+  status    String   @default("ok") @db.VarChar(16)
+  detail    String?  @db.VarChar(255)
+  updatedAt DateTime @updatedAt
+
+  @@map("ServiceHeartbeat")
+}
+
 /// Lightweight product analytics. Used to measure the signup -> limit -> upgrade
 /// funnel; never contains customer data.
 model AnalyticsEvent {
