@@ -2705,3 +2705,10 @@ button:disabled {
   align-items: center;
   gap: 8px;
 }
+
+
+.payment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

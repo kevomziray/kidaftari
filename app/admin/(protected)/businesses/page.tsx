@@ -2,6 +2,8 @@ import Link from "next/link";
 import {
   addSmsCreditsAction,
   confirmBillingPaymentAction,
+  deletePaymentAction,
+  markPaymentNotReceivedAction,
   setBusinessAccessAction,
   setBusinessPlanAction,
 } from "@/app/actions/admin-billing";
@@ -20,6 +22,12 @@ const messages: Record<string, { tone: "success" | "warning"; text: string }> = 
   planUpdated: { tone: "success", text: "Plan updated." },
   creditsAdded: { tone: "success", text: "SMS credits added." },
   paymentConfirmed: { tone: "success", text: "Payment marked as paid and applied." },
+  "not-received": {
+    tone: "success",
+    text: "Payment cancelled as not received. The owner was texted to pay again.",
+  },
+  deleted: { tone: "success", text: "Unpaid payment record deleted." },
+  cannot: { tone: "warning", text: "Only a pending payment can be cancelled or deleted." },
   suspended: { tone: "success", text: "Shop suspended and every session signed out." },
   restored: { tone: "success", text: "Shop access restored." },
   missing: { tone: "warning", text: "That record was not found." },
@@ -71,8 +79,7 @@ export default async function AdminBusinessesPage({
       include: { business: { select: { businessName: true } } },
     }),
   ]);
-  const flashKey = Object.keys(messages).find((key) => params[key]);
-  const flash = flashKey ? messages[flashKey] : null;
+  const flash = (params.payment ? messages[params.payment] : null) ?? null;
 
   return (
     <>
@@ -119,12 +126,26 @@ export default async function AdminBusinessesPage({
                     <td>{payment.payerPhone ?? "—"}</td>
                     <td>{formatDate(payment.createdAt)}</td>
                     <td>
-                      <form action={confirmBillingPaymentAction}>
-                        <input type="hidden" name="paymentId" value={payment.id} />
-                        <button className="btn-secondary product-restore" type="submit">
-                          Mark paid
-                        </button>
-                      </form>
+                      <div className="payment-actions">
+                        <form action={confirmBillingPaymentAction}>
+                          <input type="hidden" name="paymentId" value={payment.id} />
+                          <button className="btn-secondary product-restore" type="submit">
+                            Mark paid
+                          </button>
+                        </form>
+                        <form action={markPaymentNotReceivedAction}>
+                          <input type="hidden" name="paymentId" value={payment.id} />
+                          <button className="btn-secondary product-restore" type="submit">
+                            Not received
+                          </button>
+                        </form>
+                        <form action={deletePaymentAction}>
+                          <input type="hidden" name="paymentId" value={payment.id} />
+                          <button className="btn-danger product-restore" type="submit">
+                            Delete
+                          </button>
+                        </form>
+                      </div>
                     </td>
                   </tr>
                 ))}

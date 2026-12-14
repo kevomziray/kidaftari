@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { assertSameOrigin } from "@/lib/csrf";
 import { applyPaidBilling } from "@/lib/billing";
 import { PLANS } from "@/lib/plans";
+import { getSmsProvider } from "@/lib/sms";
 import { requireAdmin, writePlatformAudit } from "@/lib/platform-auth";
 import { prisma } from "@/lib/prisma";
 import type { Plan } from "@prisma/client";
@@ -137,4 +138,121 @@ export async function setBusinessAccessAction(formData: FormData): Promise<void>
 
   revalidatePath("/admin/businesses");
   redirect(`/admin/businesses?access=${active ? "restored" : "suspended"}`);
+}
+
+async function tellOwnerToRepay(input: {
+  businessId: string;
+  businessName: string;
+  amountTzs: number;
+}) {
+  const owners = await prisma.user.findMany({
+    where: {
+      businessId: input.businessId,
+      role: "OWNER",
+      active: true,
+      phone: { not: null },
+    },
+    select: { phone: true, language: true },
+    take: 3,
+  });
+  if (!owners.length) return;
+
+  const provider = getSmsProvider();
+  for (const owner of owners) {
+    if (!owner.phone) continue;
+    const body =
+      owner.language === "SW"
+        ? `KREDOO: Malipo ya TZS ${input.amountTzs.toLocaleString("en-TZ")} kwa ${input.businessName} hayakupokelewa. Tafadhali lipa tena kwenye ukurasa wa Billing.`
+        : `KREDOO: The TZS ${input.amountTzs.toLocaleString("en-TZ")} payment for ${input.businessName} was not received. Please pay again from the Billing page.`;
+    await provider
+      .send({
+        to: owner.phone,
+        body,
+        senderId: process.env.SMS_SENDER_ID ?? null,
+        clientReference: `payment-retry-${input.businessId}`,
+      })
+      .catch((error) => console.error("Repay notice failed", input.businessId, error));
+  }
+}
+
+/** Marks a pending payment as not received and asks the owner to pay again. */
+export async function markPaymentNotReceivedAction(formData: FormData): Promise<void> {
+  await assertSameOrigin();
+  const session = await requireAdmin();
+  const paymentId = String(formData.get("paymentId") ?? "");
+
+  const payment = await prisma.billingPayment.findUnique({
+    where: { id: paymentId },
+    select: {
+      id: true,
+      status: true,
+      amountTzs: true,
+      businessId: true,
+      business: { select: { businessName: true } },
+    },
+  });
+  if (!payment || payment.status !== "PENDING") {
+    redirect("/admin/businesses?payment=cannot");
+  }
+
+  await prisma.billingPayment.update({
+    where: { id: payment.id },
+    data: {
+      status: "CANCELLED",
+      rawPayload: {
+        cancelledBy: session.adminId,
+        cancelledAt: new Date().toISOString(),
+        reason: "Payment not received",
+      },
+    },
+  });
+
+  await writePlatformAudit({
+    adminId: session.adminId,
+    action: "BILLING_PAYMENT_CANCELLED",
+    entityType: "BillingPayment",
+    entityId: payment.id,
+    description: "Pending payment marked as not received.",
+    metadata: { amountTzs: payment.amountTzs, businessId: payment.businessId },
+  });
+
+  await tellOwnerToRepay({
+    businessId: payment.businessId,
+    businessName: payment.business.businessName,
+    amountTzs: payment.amountTzs,
+  });
+
+  revalidatePath("/admin/businesses");
+  revalidatePath("/billing");
+  redirect("/admin/businesses?payment=not-received");
+}
+
+/** Removes a pending or failed payment record entirely. Paid records are kept. */
+export async function deletePaymentAction(formData: FormData): Promise<void> {
+  await assertSameOrigin();
+  const session = await requireAdmin();
+  const paymentId = String(formData.get("paymentId") ?? "");
+
+  const payment = await prisma.billingPayment.findUnique({
+    where: { id: paymentId },
+    select: { id: true, status: true, amountTzs: true, businessId: true },
+  });
+  if (!payment || payment.status === "PAID") {
+    redirect("/admin/businesses?payment=cannot");
+  }
+
+  await prisma.billingPayment.delete({ where: { id: payment.id } });
+
+  await writePlatformAudit({
+    adminId: session.adminId,
+    action: "BILLING_PAYMENT_DELETED",
+    entityType: "BillingPayment",
+    entityId: payment.id,
+    description: "Unpaid payment record deleted.",
+    metadata: { amountTzs: payment.amountTzs, status: payment.status, businessId: payment.businessId },
+  });
+
+  revalidatePath("/admin/businesses");
+  revalidatePath("/billing");
+  redirect("/admin/businesses?payment=deleted");
 }
