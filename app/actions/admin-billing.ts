@@ -97,3 +97,40 @@ export async function confirmBillingPaymentAction(formData: FormData) {
   revalidatePath("/billing");
   redirect("/admin/businesses?paymentConfirmed=1");
 }
+
+/** Suspends or restores a shop. Suspension revokes every signed-in user at once. */
+export async function setBusinessAccessAction(formData: FormData): Promise<void> {
+  await assertSameOrigin();
+  const session = await requireAdmin();
+  const businessId = String(formData.get("businessId") ?? "");
+  const active = String(formData.get("active") ?? "") === "true";
+
+  await prisma.$transaction(async (tx) => {
+    const business = await tx.business.findUnique({
+      where: { id: businessId },
+      select: { id: true, businessName: true },
+    });
+    if (!business) throw new Error("Business not found.");
+
+    await tx.business.update({ where: { id: businessId }, data: { active } });
+    if (!active) {
+      await tx.userSession.updateMany({
+        where: { user: { businessId }, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+  });
+
+  await writePlatformAudit({
+    adminId: session.adminId,
+    action: active ? "BUSINESS_ACCESS_RESTORED" : "BUSINESS_ACCESS_SUSPENDED",
+    entityType: "Business",
+    entityId: businessId,
+    description: active
+      ? "Shop access restored by an administrator."
+      : "Shop access suspended; all sessions revoked.",
+  });
+
+  revalidatePath("/admin/businesses");
+  redirect(`/admin/businesses?access=${active ? "restored" : "suspended"}`);
+}

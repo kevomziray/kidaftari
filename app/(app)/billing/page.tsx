@@ -12,6 +12,7 @@ import {
 } from "@/lib/billing";
 import { track } from "@/lib/analytics";
 import { formatDate, formatTzs } from "@/lib/formatters";
+import { getPaymentGateway, PROVIDER_LABELS } from "@/lib/payments/config";
 import { requirePermission } from "@/lib/tenant";
 
 const messages: Record<string, { tone: "success" | "info" | "warning"; text: string }> = {
@@ -24,6 +25,10 @@ const messages: Record<string, { tone: "success" | "info" | "warning"; text: str
     text: "Online payment is not configured yet. Your request is recorded — send the amount and an administrator will confirm it.",
   },
   error: { tone: "warning", text: "We could not start that payment. Please try again." },
+  phone: {
+    tone: "warning",
+    text: "Enter the phone number that will approve the payment, then try again.",
+  },
   plan: { tone: "warning", text: "Choose a paid plan to upgrade to." },
   topup: { tone: "warning", text: "Choose an SMS bundle." },
 };
@@ -37,6 +42,8 @@ export default async function BillingPage({
   await ensureMonthlyCredits(actor.business.id);
   const overview = await getBillingOverview(actor.business.id);
   const seats = await staffAllowance(actor.business.id, actor.business.plan);
+  const gateway = await getPaymentGateway();
+  const defaultPhone = actor.business.businessPhone ?? "";
   await track("plans_viewed", { businessId: actor.business.id, userId: actor.user.id });
   const params = await searchParams;
   const flashKey = Object.keys(messages).find((key) => params[key]);

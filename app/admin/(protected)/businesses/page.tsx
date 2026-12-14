@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   addSmsCreditsAction,
   confirmBillingPaymentAction,
+  setBusinessAccessAction,
   setBusinessPlanAction,
 } from "@/app/actions/admin-billing";
 import { FlashMessage } from "@/components/flash-message";
@@ -19,6 +20,8 @@ const messages: Record<string, { tone: "success" | "warning"; text: string }> = 
   planUpdated: { tone: "success", text: "Plan updated." },
   creditsAdded: { tone: "success", text: "SMS credits added." },
   paymentConfirmed: { tone: "success", text: "Payment marked as paid and applied." },
+  suspended: { tone: "success", text: "Shop suspended and every session signed out." },
+  restored: { tone: "success", text: "Shop access restored." },
   missing: { tone: "warning", text: "That record was not found." },
   plan: { tone: "warning", text: "Unknown plan." },
   credits: { tone: "warning", text: "Enter a whole number of credits between 1 and 10,000." },
@@ -33,16 +36,33 @@ export default async function AdminBusinessesPage({
   const [businesses, pending] = await Promise.all([
     prisma.business.findMany({
       orderBy: { createdAt: "desc" },
+      take: 100,
       select: {
         id: true,
         businessName: true,
+        businessPhone: true,
+        businessEmail: true,
+        address: true,
+        active: true,
         plan: true,
         smsCredits: true,
         planRenewsAt: true,
         createdAt: true,
-        _count: { select: { customers: true } },
+        _count: { select: { customers: true, users: true } },
+        users: {
+          orderBy: { createdAt: "asc" },
+          take: 25,
+          select: {
+            id: true,
+            name: true,
+            role: true,
+            phone: true,
+            email: true,
+            active: true,
+            lastLoginAt: true,
+          },
+        },
       },
-      take: 100,
     }),
     prisma.billingPayment.findMany({
       where: { status: "PENDING" },
@@ -58,7 +78,7 @@ export default async function AdminBusinessesPage({
     <>
       <PageHeader
         title="Shops and billing"
-        description="Plans, SMS credits and pending payments. Prices are never visible to other shops."
+        description="Owners, contacts, plans and access. Prices are never visible to other shops."
         actions={
           <Link className="btn-secondary" href="/admin">
             Overview
@@ -117,48 +137,111 @@ export default async function AdminBusinessesPage({
       </Card>
 
       <div className="admin-business-list">
-        {businesses.map((business) => (
-          <article className="admin-business" key={business.id}>
-            <div>
-              <h3>{business.businessName}</h3>
-              <p className="row-subtitle">
-                {business._count.customers} customers · {business.smsCredits} SMS credits · joined{" "}
-                {formatDate(business.createdAt)}
-                {business.planRenewsAt ? ` · renews ${formatDate(business.planRenewsAt)}` : ""}
-              </p>
-            </div>
-            <div className="admin-business-actions">
-              <form action={setBusinessPlanAction} className="admin-inline-form">
-                <input type="hidden" name="businessId" value={business.id} />
-                <select name="plan" defaultValue={business.plan} aria-label="Plan">
-                  {plans.map((plan) => (
-                    <option value={plan} key={plan}>
-                      {plan}
-                    </option>
-                  ))}
-                </select>
-                <button className="btn-secondary product-restore" type="submit">
-                  Set plan
-                </button>
-              </form>
-              <form action={addSmsCreditsAction} className="admin-inline-form">
-                <input type="hidden" name="businessId" value={business.id} />
-                <input
-                  name="credits"
-                  type="number"
-                  min="1"
-                  max="10000"
-                  placeholder="credits"
-                  aria-label="SMS credits to add"
-                  required
-                />
-                <button className="btn-secondary product-restore" type="submit">
-                  Add credits
-                </button>
-              </form>
-            </div>
-          </article>
-        ))}
+        {businesses.map((business) => {
+          const owner = business.users.find((user) => user.role === "OWNER");
+          const staff = business.users.filter((user) => user.role !== "OWNER");
+          return (
+            <article className="admin-business" key={business.id}>
+              <div className="admin-business-head">
+                <div>
+                  <h3>{business.businessName}</h3>
+                  <p className="row-subtitle">
+                    {business._count.customers} customers · {business._count.users} users ·{" "}
+                    {business.smsCredits} SMS credits · joined {formatDate(business.createdAt)}
+                  </p>
+                </div>
+                <span
+                  className={
+                    business.active ? "status-badge status-active" : "status-badge status-reversed"
+                  }
+                >
+                  {business.active ? "Active" : "Suspended"}
+                </span>
+              </div>
+
+              <div className="admin-contact-grid">
+                <div>
+                  <strong>Owner</strong>
+                  <span>{owner?.name ?? "No owner record"}</span>
+                  <span>{owner?.phone ?? business.businessPhone ?? "No phone"}</span>
+                  <span>{owner?.email ?? business.businessEmail ?? "No email"}</span>
+                  <span className="row-subtitle">
+                    {owner?.lastLoginAt
+                      ? `Last seen ${formatDate(owner.lastLoginAt)}`
+                      : "Never signed in"}
+                  </span>
+                </div>
+                <div>
+                  <strong>Shop contact</strong>
+                  <span>{business.businessPhone ?? "No phone"}</span>
+                  <span>{business.businessEmail ?? "No email"}</span>
+                  <span>{business.address ?? "No address"}</span>
+                </div>
+                <div>
+                  <strong>Staff contacts</strong>
+                  {staff.length ? (
+                    <ul className="admin-contact-list">
+                      {staff.map((member) => (
+                        <li key={member.id}>
+                          {member.name}
+                          {member.active ? "" : " (inactive)"} ·{" "}
+                          {member.phone ?? member.email ?? "no contact"}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span className="row-subtitle">No staff accounts yet.</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="admin-business-actions">
+                <form action={setBusinessPlanAction} className="admin-inline-form">
+                  <input type="hidden" name="businessId" value={business.id} />
+                  <select name="plan" defaultValue={business.plan} aria-label="Plan">
+                    {plans.map((plan) => (
+                      <option value={plan} key={plan}>
+                        {plan}
+                      </option>
+                    ))}
+                  </select>
+                  <button className="btn-secondary product-restore" type="submit">
+                    Set plan
+                  </button>
+                </form>
+                <form action={addSmsCreditsAction} className="admin-inline-form">
+                  <input type="hidden" name="businessId" value={business.id} />
+                  <input
+                    name="credits"
+                    type="number"
+                    min="1"
+                    max="10000"
+                    placeholder="credits"
+                    aria-label="SMS credits to add"
+                    required
+                  />
+                  <button className="btn-secondary product-restore" type="submit">
+                    Add credits
+                  </button>
+                </form>
+                <form action={setBusinessAccessAction}>
+                  <input type="hidden" name="businessId" value={business.id} />
+                  <input type="hidden" name="active" value={business.active ? "false" : "true"} />
+                  <button
+                    className={
+                      business.active
+                        ? "btn-danger product-restore"
+                        : "btn-secondary product-restore"
+                    }
+                    type="submit"
+                  >
+                    {business.active ? "Suspend access" : "Restore access"}
+                  </button>
+                </form>
+              </div>
+            </article>
+          );
+        })}
       </div>
     </>
   );

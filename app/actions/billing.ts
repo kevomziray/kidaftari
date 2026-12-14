@@ -105,6 +105,10 @@ export async function startSubscriptionAction(formData: FormData) {
   if (!(plan in PLANS) || plan === "FREE") redirect("/billing?error=plan");
   const cycle = formData.get("cycle") === "ANNUAL" ? "ANNUAL" : "MONTHLY";
   const phone = String(formData.get("phone") ?? "").trim() || null;
+  const gateway = await getPaymentGateway();
+  if (gateway.provider !== "manual" && gateway.apiToken && !phone) {
+    redirect("/billing?error=phone");
+  }
 
   const result = await startPayment({
     businessId: actor.business.id,
@@ -131,6 +135,10 @@ export async function startTopupAction(formData: FormData) {
   const pack = TOPUPS.find((entry) => entry.credits === credits);
   if (!pack) redirect("/billing?error=topup");
   const phone = String(formData.get("phone") ?? "").trim() || null;
+  const gateway = await getPaymentGateway();
+  if (gateway.provider !== "manual" && gateway.apiToken && !phone) {
+    redirect("/billing?error=phone");
+  }
 
   const result = await startPayment({
     businessId: actor.business.id,

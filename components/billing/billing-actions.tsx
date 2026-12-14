@@ -18,12 +18,16 @@ export function BillingActions({
   plans,
   topups,
   currentPlan,
+  defaultPhone = "",
+  providerLabel,
 }: {
   plans: PlanOption[];
   topups: readonly Topup[];
   currentPlan: string;
+  defaultPhone?: string;
+  providerLabel?: string;
 }) {
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(defaultPhone);
   const [cycle, setCycle] = useState<"MONTHLY" | "ANNUAL">("MONTHLY");
   return (
     <div className="billing-actions">
@@ -55,6 +59,7 @@ export function BillingActions({
         />
         <span className="field-hint">
           The number that pays. You will get a prompt on your phone to approve.
+          {providerLabel ? ` Payments run through ${providerLabel}.` : ""}
         </span>
       </label>
 

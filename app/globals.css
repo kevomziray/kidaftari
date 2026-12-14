@@ -2616,3 +2616,50 @@ button:disabled {
   font-weight: 600;
   line-height: 1.45;
 }
+
+/* Admin shop contacts */
+.admin-business-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.admin-business-head h3 {
+  margin: 0 0 4px;
+}
+.admin-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid #eef0f2;
+}
+.admin-contact-grid > div {
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+}
+.admin-contact-grid strong {
+  color: #0b2c36;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.admin-contact-list {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  color: #52666e;
+  font-size: 12px;
+}
+.btn-danger {
+  color: #fff;
+  background: #b42318;
+  border-color: #b42318;
+}
+.btn-danger:hover {
+  background: #8f1d14;
+}
