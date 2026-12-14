@@ -677,6 +677,68 @@ model PaymentGatewaySetting {
   @@map("PaymentGatewaySetting")
 }
 
+enum ReferralStatus {
+  PENDING
+  QUALIFIED
+  REWARDED
+  REVERSED
+  CAPPED
+}
+
+/// A referral programme belongs to one product. Kredoo uses "kredoo"; another
+/// SaaS can share the same kernel by adding its own programme row and adapter.
+model ReferralProgram {
+  id                    String     @id @db.VarChar(32)
+  name                  String     @db.VarChar(80)
+  rewardReferrerUnits   Int        @default(100)
+  rewardRefereeUnits    Int        @default(50)
+  vestingDays           Int        @default(14)
+  monthlyRewardCap      Int        @default(10)
+  minQualifyingAmountTzs Int       @default(2500)
+  active                Boolean    @default(true)
+  createdAt             DateTime   @default(now())
+
+  referrals Referral[]
+  codes     ReferralCode[]
+}
+
+/// A participant's shareable code. participantId is the product's own account
+/// id (a Business id for Kredoo), so the kernel never assumes a schema.
+model ReferralCode {
+  id            String   @id @default(uuid()) @db.Uuid
+  programId     String   @db.VarChar(32)
+  participantId String   @db.Uuid
+  code          String   @unique @db.VarChar(16)
+  createdAt     DateTime @default(now())
+
+  program ReferralProgram @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@index([programId, participantId])
+}
+
+model Referral {
+  id                 String         @id @default(uuid()) @db.Uuid
+  programId          String         @db.VarChar(32)
+  code               String         @db.VarChar(16)
+  referrerId         String         @db.Uuid
+  refereeId          String         @db.Uuid
+  status             ReferralStatus @default(PENDING)
+  rewardReferrerUnits Int
+  rewardRefereeUnits  Int
+  qualifiedAt        DateTime?
+  vestAt             DateTime?
+  rewardedAt         DateTime?
+  reversedAt         DateTime?
+  note               String?        @db.VarChar(255)
+  createdAt          DateTime       @default(now())
+
+  program ReferralProgram @relation(fields: [programId], references: [id], onDelete: Restrict)
+
+  @@unique([programId, refereeId])
+  @@index([referrerId, status, createdAt])
+  @@index([status, vestAt])
+}
+
 /// Lightweight product analytics. Used to measure the signup -> limit -> upgrade
 /// funnel; never contains customer data.
 model AnalyticsEvent {

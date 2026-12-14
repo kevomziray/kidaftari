@@ -4,6 +4,7 @@ import type { Plan, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { PLANS, type PlanId } from "@/lib/plans";
 import { track } from "@/lib/analytics";
+import { qualifyKredooPayment } from "@/lib/referrals/kredoo";
 
 export { PLANS, SMS_UNIT_PRICE_TZS, TOPUPS, type PlanDefinition, type PlanId } from "@/lib/plans";
 
@@ -95,7 +96,7 @@ export async function getBillingOverview(businessId: string) {
  * both the callback and an admin confirmation.
  */
 export async function applyPaidBilling(paymentId: string) {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const payment = await tx.billingPayment.findUnique({ where: { id: paymentId } });
     if (!payment || payment.status === "PAID") return payment;
 
@@ -130,4 +131,13 @@ export async function applyPaidBilling(paymentId: string) {
 
     return { ...payment, status: "PAID" as const };
   });
+
+  // A paid invoice qualifies any pending referral; rewards vest later.
+  if (result) {
+    void qualifyKredooPayment(result.businessId, result.amountTzs).catch((error) => {
+      console.error("Referral qualification failed", error);
+    });
+  }
+
+  return result;
 }

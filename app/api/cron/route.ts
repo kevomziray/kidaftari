@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { safeEqual } from "@/lib/security";
 import { runReminderAndSmsWorker } from "@/lib/sms-worker";
+import { vestKredooReferrals } from "@/lib/referrals/kredoo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -37,6 +38,11 @@ async function handle(request: Request) {
 
   try {
     const result = await runReminderAndSmsWorker();
+    try {
+      await vestKredooReferrals();
+    } catch (error) {
+      console.error("Referral vesting failed", error);
+    }
     return NextResponse.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     // Log the cause for the operator, but never return provider or database detail.

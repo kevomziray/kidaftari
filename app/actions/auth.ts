@@ -1,6 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { destroySession, revokeCurrentSession, setSessionCookie } from "@/lib/auth";
@@ -13,6 +14,7 @@ import { requestDevice } from "@/lib/device";
 import { notifyOwnerOfNewDevice } from "@/lib/security-notifications";
 import { registerSchema, signInSchema } from "@/lib/auth-validation";
 import { track } from "@/lib/analytics";
+import { attributeKredooSignup } from "@/lib/referrals/kredoo";
 import { invalidState, type ActionState } from "@/lib/validation";
 
 // Unknown accounts still perform the same password work as known accounts.
@@ -68,6 +70,17 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
       createdUserId = user.id;
     });
     await track("signup", { businessId: createdBusinessId, userId: createdUserId });
+    try {
+      const store = await cookies();
+      const referralCode = store.get("kredoo_ref")?.value;
+      if (referralCode) {
+        await attributeKredooSignup(createdBusinessId, referralCode);
+        store.delete("kredoo_ref");
+      }
+    } catch (error) {
+      // A referral problem must never block a signup.
+      console.error("Referral attribution failed", error);
+    }
     await setSessionCookie(token, sessionData.expiresAt);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

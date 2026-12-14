@@ -2,14 +2,20 @@ import Link from "next/link";
 import { CustomerStatusBadge } from "@/components/customer-status-badge";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { ReferralCard } from "@/components/referrals/referral-card";
 import { formatDate, formatTzs } from "@/lib/formatters";
 import { getDashboardData } from "@/lib/customer-data";
 import { PLANS } from "@/lib/plans";
+import { kredooReferralCode, kredooReferralStats } from "@/lib/referrals/kredoo";
 import { requireActor } from "@/lib/tenant";
 
 export default async function DashboardPage() {
   const actor = await requireActor();
   const data = await getDashboardData(actor.business.id);
+  const [referralCode, referralStats] = await Promise.all([
+    kredooReferralCode(actor.business.id),
+    kredooReferralStats(actor.business.id),
+  ]);
   const activeCreditCount = data.customers.filter((customer) => customer.balanceTzs > 0).length;
   const welcome = "";
 
@@ -46,6 +52,11 @@ export default async function DashboardPage() {
           </Link>
         </p>
       ) : null}
+      <ReferralCard
+        code={referralCode}
+        link={`${process.env.NEXT_PUBLIC_APP_URL ?? "https://kredoo.avast.co.tz"}/r/${referralCode}`}
+        {...referralStats}
+      />
       <section className="balance-hero" aria-label="Outstanding customer balance">
         <span>Customers owe you</span>
         <strong>{formatTzs(data.outstandingTzs)}</strong>
