@@ -10,6 +10,10 @@ type ReminderBusiness = {
   reminderDaysBeforeDue: number;
   reminderLocalTime: string;
   language: Locale;
+  businessPhone?: string | null;
+  businessEmail?: string | null;
+  plan?: string;
+  emailRemindersEnabled?: boolean;
 };
 
 type ReminderCustomer = {
@@ -17,6 +21,8 @@ type ReminderCustomer = {
   fullName: string;
   reminderMode: ReminderMode;
   preferredLanguage: Locale;
+  email?: string | null;
+  emailReminderEnabled?: boolean;
 };
 
 type ScheduleInput = {
@@ -100,5 +106,38 @@ export async function scheduleCreditReminders(db: Prisma.TransactionClient, inpu
       },
       update: {},
     });
+  }
+
+  // Email reminders are Pro/Enterprise and per-customer opt-in. The email
+  // worker checks eligibility and the balance again before anything is sent.
+  const emailEnabled =
+    Boolean(business.emailRemindersEnabled) &&
+    (business.plan === "PRO" || business.plan === "ENTERPRISE") &&
+    Boolean(customer.emailReminderEnabled) &&
+    Boolean(customer.email);
+
+  if (emailEnabled && customer.email) {
+    for (const job of jobs) {
+      const existing = await db.emailReminder.findFirst({
+        where: { creditId: input.creditTransactionId, kind: job.kind },
+        select: { id: true },
+      });
+      if (existing) continue;
+      await db.emailReminder.create({
+        data: {
+          businessId: business.id,
+          customerId: customer.id,
+          creditId: input.creditTransactionId,
+          kind: job.kind,
+          toEmail: customer.email,
+          subject: "",
+          body: "",
+          amountTzs: balance,
+          dueDate,
+          sendAt: job.scheduledAt,
+          status: "PENDING",
+        },
+      });
+    }
   }
 }

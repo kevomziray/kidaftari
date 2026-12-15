@@ -3,6 +3,7 @@
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { writeAuditLog } from "@/lib/audit";
 import { assertSameOrigin } from "@/lib/csrf";
 import { assertPermission } from "@/lib/permissions";
@@ -140,4 +141,24 @@ export async function createStaffAction(_: ActionState, formData: FormData): Pro
   }
   revalidatePath("/staff");
   return { success: true, message: "Staff member added. Share their sign-in details securely." };
+}
+
+/** Turns the shop's email channel on or off. Pro and Enterprise only. */
+export async function setEmailRemindersAction(formData: FormData): Promise<void> {
+  await assertSameOrigin();
+  const actor = await requireActor();
+  assertPermission(actor.membership.role, "manage_business");
+  const enabled = String(formData.get("enabled") ?? "") === "true";
+
+  if (enabled && actor.business.plan !== "PRO" && actor.business.plan !== "ENTERPRISE") {
+    redirect("/billing?error=email");
+  }
+
+  await prisma.business.update({
+    where: { id: actor.business.id },
+    data: { emailRemindersEnabled: enabled },
+  });
+
+  revalidatePath("/settings");
+  redirect(`/settings?email=${enabled ? "on" : "off"}`);
 }

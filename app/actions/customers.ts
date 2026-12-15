@@ -20,6 +20,8 @@ function parseCustomer(formData: FormData) {
     phone: formData.get("phone"),
     alternativePhone: formData.get("alternativePhone"),
     address: formData.get("address"),
+    email: formData.get("email"),
+    emailReminderEnabled: formData.get("emailReminderEnabled") === "on",
     creditLimit: formData.get("creditLimit"),
     reminderMode: formData.get("reminderMode") ?? "SMS",
     reminderFrequency: formData.get("reminderFrequency"),
@@ -102,6 +104,8 @@ export async function createCustomerAction(
           normalizedPhone: normalized.phone,
           alternativePhone: normalized.alternativePhone,
           address: parsed.data.address || null,
+          email: parsed.data.email || null,
+          emailReminderEnabled: parsed.data.emailReminderEnabled,
           creditLimit: parsed.data.creditLimit ?? null,
           reminderMode: parsed.data.reminderMode,
           reminderFrequency: parsed.data.reminderFrequency,
@@ -167,7 +171,9 @@ export async function updateCustomerAction(
       if (actor.membership.role !== "OWNER") {
         const limitChanged = (before.creditLimit ?? null) !== (parsed.data.creditLimit ?? null);
         const reminderChanged = before.reminderMode !== parsed.data.reminderMode;
-        if (limitChanged || reminderChanged) {
+        const emailReminderChanged =
+          before.emailReminderEnabled !== parsed.data.emailReminderEnabled;
+        if (limitChanged || reminderChanged || emailReminderChanged) {
           throw new CustomerActionError(
             "Only the owner can change the credit limit or the reminder setting.",
           );
@@ -181,6 +187,8 @@ export async function updateCustomerAction(
           normalizedPhone: normalized.phone,
           alternativePhone: normalized.alternativePhone,
           address: parsed.data.address || null,
+          email: parsed.data.email || null,
+          emailReminderEnabled: parsed.data.emailReminderEnabled,
           creditLimit: parsed.data.creditLimit ?? null,
           reminderMode: parsed.data.reminderMode,
           reminderFrequency: parsed.data.reminderFrequency,

@@ -21,6 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Link href="/admin/insights">Funnel</Link>
           <Link href="/admin/payments">Payments</Link>
           <Link href="/admin/referrals">Referrals</Link>
+          <Link href="/admin/email">Email</Link>
         </nav>
         <div className="admin-session">
           <span className="row-subtitle">{session.admin.email}</span>

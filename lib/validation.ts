@@ -25,6 +25,11 @@ export const customerSchema = z.object({
     (value) => (value === "" || value === null ? undefined : value),
     z.coerce.number().int().min(0).max(MAX_TZS_AMOUNT).optional(),
   ),
+  email: z.preprocess(
+    (value) => (value === "" || value === null || value === undefined ? undefined : value),
+    z.string().trim().email("Enter a valid email address.").max(320).optional(),
+  ),
+  emailReminderEnabled: z.boolean().default(false),
   reminderMode: z.enum(["SMS", "FINAL_ONLY", "NONE"]).default("SMS"),
   reminderFrequency: z.coerce.number().int().min(1).max(365),
   preferredLanguage: z.enum(["EN", "SW"]),

@@ -15,6 +15,8 @@ type CustomerFormValues = {
   alternativePhone: string | null;
   address: string | null;
   creditLimit: number | null;
+  email: string | null;
+  emailReminderEnabled: boolean;
   reminderMode: "SMS" | "FINAL_ONLY" | "NONE";
   reminderFrequency: number;
   preferredLanguage: "EN" | "SW";
@@ -68,6 +70,18 @@ export function CustomerForm({ customer }: { customer?: CustomerFormValues }) {
         </label>
       </div>
       <label className="field">
+        <span>Email address</span>
+        <input
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="accounts@company.co.tz"
+          defaultValue={customer?.email ?? ""}
+        />
+        <small className="field-hint">Used for email reminders on Pro and Enterprise plans.</small>
+        <FieldError state={state} name="email" />
+      </label>
+      <label className="field">
         <span>Address</span>
         <input
           name="address"
@@ -101,6 +115,20 @@ export function CustomerForm({ customer }: { customer?: CustomerFormValues }) {
         </label>
       </div>
       <div className="reminder-settings">
+        <label className="checkbox-field">
+          <input
+            name="emailReminderEnabled"
+            type="checkbox"
+            defaultChecked={customer?.emailReminderEnabled ?? false}
+          />
+          <span>
+            <strong>Email reminders</strong>
+            <small>
+              Send a professional reminder by email. Only works on Pro and Enterprise, needs an
+              email address, and the owner gets an SMS 30 minutes before each email is sent.
+            </small>
+          </span>
+        </label>
         <label className="field">
           <span>SMS reminders</span>
           <select name="reminderMode" defaultValue={customer?.reminderMode ?? "SMS"}>

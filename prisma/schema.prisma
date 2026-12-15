@@ -141,6 +141,8 @@ model Business {
   overdueReminderIntervalDays Int       @default(7)
   reminderLocalTime           String    @default("09:00") @db.VarChar(5)
   sendPaymentConfirmations    Boolean   @default(true)
+  /// Email reminders are a Pro/Enterprise feature and are off until the owner enables them.
+  emailRemindersEnabled       Boolean   @default(false)
   allowCustomerOverpayments   Boolean   @default(false)
   smsSenderId                 String?   @db.VarChar(32)
   onboardingStep              Int       @default(1)
@@ -283,6 +285,8 @@ model Customer {
   defaultDueDays    Int?
   creditLimit       Int?
   reminderMode      ReminderMode @default(SMS)
+  /// Per-customer opt-in for email reminders (Pro/Enterprise shops only).
+  emailReminderEnabled Boolean  @default(false)
   reminderFrequency Int       @default(7)
   preferredLanguage Locale    @default(EN)
   notes             String?   @db.Text
@@ -743,6 +747,44 @@ model Referral {
   @@unique([programId, refereeId])
   @@index([referrerId, status, createdAt])
   @@index([status, vestAt])
+}
+
+/// Singleton email provider settings, editable from the platform admin.
+model EmailSetting {
+  id              String   @id @default("singleton") @db.VarChar(32)
+  provider        String   @default("console") @db.VarChar(16)
+  apiKeyEncrypted String?  @db.Text
+  fromAddress     String?  @db.VarChar(320)
+  fromName        String?  @db.VarChar(120)
+  updatedById     String?  @db.Uuid
+  updatedAt       DateTime @updatedAt
+
+  @@map("EmailSetting")
+}
+
+/// A scheduled customer email. The owner gets an SMS head-up before it goes out
+/// so a payment recorded in the meantime cancels it.
+model EmailReminder {
+  id           String    @id @default(uuid()) @db.Uuid
+  businessId   String    @db.Uuid
+  customerId   String    @db.Uuid
+  creditId     String    @db.Uuid
+  kind         String    @db.VarChar(24)
+  toEmail      String    @db.VarChar(320)
+  subject      String    @db.VarChar(200)
+  body         String    @db.Text
+  amountTzs    Int
+  dueDate      DateTime?
+  sendAt       DateTime
+  notifyOwnerAt DateTime?
+  status       String    @default("PENDING") @db.VarChar(16)
+  error        String?   @db.VarChar(255)
+  providerId   String?   @db.VarChar(160)
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([status, sendAt])
+  @@index([businessId, status])
 }
 
 /// One row per background job, so /api/health can tell whether the scheduler

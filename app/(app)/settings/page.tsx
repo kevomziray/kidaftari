@@ -1,3 +1,4 @@
+import { setEmailRemindersAction } from "@/app/actions/business";
 import { revokeOtherSessionsAction, revokeSessionAction } from "@/app/actions/sessions";
 import { BusinessSettingsForm } from "@/components/auth/business-settings-form";
 import { FlashMessage } from "@/components/flash-message";
@@ -18,7 +19,7 @@ const deviceMessages: Record<string, { tone: "success" | "warning"; text: string
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ device?: string }>;
+  searchParams: Promise<{ device?: string; email?: string }>;
 }) {
   const { business: b } = await requirePermission("manage_business");
   const [session, sessions, params] = await Promise.all([
@@ -43,11 +44,21 @@ export default async function SettingsPage({
     searchParams,
   ]);
   const flash = params.device ? deviceMessages[params.device] : null;
+  const emailFlash =
+    params.email === "on"
+      ? {
+          tone: "success" as const,
+          text: "Email reminders are on. Turn on individual customers below.",
+        }
+      : params.email === "off"
+        ? { tone: "success" as const, text: "Email reminders are off." }
+        : null;
 
   return (
     <>
       <PageHeader title="Settings" description="Your business details and preferences." />
       {flash ? <FlashMessage message={flash.text} tone={flash.tone} /> : null}
+      {emailFlash ? <FlashMessage message={emailFlash.text} tone={emailFlash.tone} /> : null}
       <BusinessSettingsForm
         business={{
           businessName: b.businessName,
@@ -63,6 +74,41 @@ export default async function SettingsPage({
           sendPaymentConfirmations: b.sendPaymentConfirmations,
         }}
       />
+      <Card>
+        <div className="card-heading">
+          <h2>Email reminders</h2>
+        </div>
+        <p className="row-subtitle">
+          A professional email reminder is sent to customers who have an email address and email
+          reminders turned on. Thirty minutes before every email, you get an SMS so you can record a
+          payment and stop it.
+        </p>
+        {b.plan === "PRO" || b.plan === "ENTERPRISE" ? (
+          <form action={setEmailRemindersAction} className="form-actions">
+            <input
+              type="hidden"
+              name="enabled"
+              value={b.emailRemindersEnabled ? "false" : "true"}
+            />
+            <button
+              className={b.emailRemindersEnabled ? "btn-secondary" : "btn-primary"}
+              type="submit"
+            >
+              {b.emailRemindersEnabled ? "Turn off email reminders" : "Turn on email reminders"}
+            </button>
+            <span className="row-subtitle">
+              Email reminders are currently {b.emailRemindersEnabled ? "on" : "off"}.
+            </span>
+          </form>
+        ) : (
+          <p className="row-subtitle">
+            Email reminders are part of Pro and Enterprise.{" "}
+            <a href="/billing" className="notice-link">
+              See plans
+            </a>
+          </p>
+        )}
+      </Card>
       <Card>
         <div className="card-heading">
           <h2>Where you are signed in</h2>

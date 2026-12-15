@@ -5,6 +5,7 @@ vi.mock("@/lib/heartbeat", () => ({ recordCronRun: vi.fn() }));
 vi.mock("@/lib/sms-worker", () => ({ runReminderAndSmsWorker: vi.fn() }));
 vi.mock("@/lib/referrals/kredoo", () => ({ vestKredooReferrals: vi.fn() }));
 vi.mock("@/lib/renewals", () => ({ runRenewalCycle: vi.fn() }));
+vi.mock("@/lib/email-worker", () => ({ runEmailWorker: vi.fn() }));
 
 import { GET, POST } from "@/app/api/cron/route";
 import { runReminderAndSmsWorker } from "@/lib/sms-worker";

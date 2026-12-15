@@ -1,0 +1,189 @@
+import "server-only";
+
+import { decryptSecret } from "@/lib/crypto";
+import { formatTzs } from "@/lib/formatters";
+import { prisma } from "@/lib/prisma";
+
+export type EmailProviderId = "console" | "resend";
+
+export type EmailSettings = {
+  provider: EmailProviderId;
+  apiKey: string | null;
+  fromAddress: string;
+  fromName: string;
+  source: "database" | "environment" | "none";
+};
+
+export const EMAIL_PROVIDER_LABELS: Record<EmailProviderId, string> = {
+  console: "Console only (development)",
+  resend: "Resend",
+};
+
+export async function getEmailSettings(): Promise<EmailSettings> {
+  const row = await prisma.emailSetting.findUnique({ where: { id: "singleton" } });
+  if (row) {
+    return {
+      provider: row.provider === "resend" ? "resend" : "console",
+      apiKey: decryptSecret(row.apiKeyEncrypted),
+      fromAddress: row.fromAddress ?? "reminders@kredoo.avast.co.tz",
+      fromName: row.fromName ?? "KREDOO",
+      source: "database",
+    };
+  }
+  if (process.env.RESEND_API_KEY) {
+    return {
+      provider: "resend",
+      apiKey: process.env.RESEND_API_KEY,
+      fromAddress: process.env.EMAIL_FROM ?? "reminders@kredoo.avast.co.tz",
+      fromName: process.env.EMAIL_FROM_NAME ?? "KREDOO",
+      source: "environment",
+    };
+  }
+  return {
+    provider: "console",
+    apiKey: null,
+    fromAddress: "reminders@kredoo.avast.co.tz",
+    fromName: "KREDOO",
+    source: "none",
+  };
+}
+
+export type EmailMessage = {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+};
+
+export async function sendEmail(message: EmailMessage) {
+  const settings = await getEmailSettings();
+
+  if (settings.provider === "console" || !settings.apiKey) {
+    console.info("[KREDOO EMAIL — not delivered externally]", {
+      to: message.to,
+      subject: message.subject,
+    });
+    return { providerId: null, provider: "console" as const };
+  }
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${settings.apiKey}`,
+      "content-type": "application/json",
+      accept: "application/json",
+    },
+    body: JSON.stringify({
+      from: `${settings.fromName} <${settings.fromAddress}>`,
+      to: [message.to],
+      subject: message.subject,
+      text: message.text,
+      ...(message.html ? { html: message.html } : {}),
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+
+  const raw = await response.text();
+  if (!response.ok) {
+    throw new Error(
+      `Email provider rejected the message (HTTP ${response.status}): ${raw.slice(0, 160)}`,
+    );
+  }
+  let id: string | null = null;
+  try {
+    id = (JSON.parse(raw) as { id?: string }).id ?? null;
+  } catch {
+    // Accepted without a JSON body; the message was still sent.
+  }
+  return { providerId: id, provider: "resend" as const };
+}
+
+const MONTHS_SW = [
+  "Jan",
+  "Feb",
+  "Mac",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
+
+function dateText(locale: "SW" | "EN", date: Date | null) {
+  if (!date) return null;
+  const d = new Date(date);
+  const day = d.getUTCDate();
+  const month = d.getUTCMonth();
+  const year = d.getUTCFullYear();
+  return locale === "SW"
+    ? `${day} ${MONTHS_SW[month]} ${year}`
+    : `${day} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month]} ${year}`;
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+/** Professional reminder, written for accounts departments. */
+export function buildReminderEmail(input: {
+  locale: "SW" | "EN";
+  businessName: string;
+  businessPhone?: string | null;
+  businessEmail?: string | null;
+  customerName: string;
+  balanceTzs: number;
+  dueDate: Date | null;
+  overdue?: boolean;
+}) {
+  const amount = formatTzs(input.balanceTzs);
+  const due = dateText(input.locale, input.dueDate);
+  const contact = [input.businessPhone, input.businessEmail].filter(Boolean).join(" · ");
+
+  const subject =
+    input.locale === "SW"
+      ? `${input.overdue ? "Kikumbusho cha malipo yaliyochelewa" : "Kikumbusho cha malipo"} — ${amount}`
+      : `${input.overdue ? "Overdue payment reminder" : "Payment reminder"} — ${amount} outstanding`;
+
+  const text =
+    input.locale === "SW"
+      ? `Habari ${input.customerName},
+
+Tunakumbusha kuwa salio lako kwa ${input.businessName} ni ${amount}${due ? `, lililodaiwa ${due}` : ""}.
+
+${input.overdue ? "Salio hili limechelewa." : "Tafadhali lipa kabla ya tarehe ya mwisho."}
+
+Ikiwa umekwisha lipa, tafadhali puuza ujumbe huu.
+Kwa maswali, wasiliana nasi: ${contact || input.businessName}
+
+Asante,
+${input.businessName}`
+      : `Hello ${input.customerName},
+
+This is a reminder that your outstanding balance with ${input.businessName} is ${amount}${due ? `, due ${due}` : ""}.
+
+${input.overdue ? "This balance is now overdue." : "Please settle it by the due date."}
+
+If you have already paid, please disregard this message.
+For any questions, contact us: ${contact || input.businessName}
+
+Regards,
+${input.businessName}`;
+
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#17212b;line-height:1.55;max-width:560px">
+  <p>${escapeHtml(input.customerName)},</p>
+  <p>${input.locale === "SW" ? "Tunakumbusha kuwa salio lako kwa" : "This is a reminder that your outstanding balance with"} <strong>${escapeHtml(input.businessName)}</strong> ${input.locale === "SW" ? "ni" : "is"} <strong>${escapeHtml(amount)}</strong>${due ? ` — ${escapeHtml(due)}` : ""}.</p>
+  <p>${input.overdue ? (input.locale === "SW" ? "Salio hili limechelewa." : "This balance is now overdue.") : input.locale === "SW" ? "Tafadhali lipa kabla ya tarehe ya mwisho." : "Please settle it by the due date."}</p>
+  <p style="color:#64748b">${input.locale === "SW" ? "Ikiwa umekwisha lipa, tafadhali puuza ujumbe huu." : "If you have already paid, please disregard this message."}${contact ? ` ${escapeHtml(contact)}` : ""}</p>
+  <p style="color:#64748b">${escapeHtml(input.businessName)}</p>
+</div>`;
+
+  return { subject, text, html };
+}

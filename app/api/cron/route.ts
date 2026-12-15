@@ -4,6 +4,7 @@ import { runReminderAndSmsWorker } from "@/lib/sms-worker";
 import { vestKredooReferrals } from "@/lib/referrals/kredoo";
 import { runRenewalCycle } from "@/lib/renewals";
 import { recordCronRun } from "@/lib/heartbeat";
+import { runEmailWorker } from "@/lib/email-worker";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -50,6 +51,11 @@ async function handle(request: Request) {
       await runRenewalCycle();
     } catch (error) {
       console.error("Renewal cycle failed", error);
+    }
+    try {
+      await runEmailWorker();
+    } catch (error) {
+      console.error("Email worker failed", error);
     }
     return NextResponse.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
