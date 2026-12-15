@@ -1,9 +1,15 @@
 import Link from "next/link";
-import { saveEmailSettingsAction, sendTestEmailAction } from "@/app/actions/admin-email";
+import {
+  retryEmailAction,
+  saveEmailSettingsAction,
+  sendTestEmailAction,
+} from "@/app/actions/admin-email";
 import { FlashMessage } from "@/components/flash-message";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { EMAIL_PROVIDER_LABELS, getEmailSettings } from "@/lib/email";
+import { formatDate } from "@/lib/formatters";
+import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/platform-auth";
 
 export const dynamic = "force-dynamic";
@@ -11,10 +17,16 @@ export const dynamic = "force-dynamic";
 export default async function AdminEmailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string; tested?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; tested?: string; retried?: string; error?: string }>;
 }) {
   await requireAdmin();
-  const [settings, params] = await Promise.all([getEmailSettings(), searchParams]);
+  const [settings, params, jobs, counts] = await Promise.all([
+    getEmailSettings(),
+    searchParams,
+    prisma.emailReminder.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
+    prisma.emailReminder.groupBy({ by: ["status"], _count: { _all: true } }),
+  ]);
+  const statusCounts = Object.fromEntries(counts.map((row) => [row.status, row._count._all]));
 
   const flash =
     params.saved === "1"
@@ -134,6 +146,59 @@ export default async function AdminEmailPage({
             Save email settings
           </button>
         </form>
+      </Card>
+
+      <Card>
+        <div className="card-heading">
+          <h2>Email log</h2>
+          <span className="row-subtitle">
+            {statusCounts.PENDING ?? 0} pending · {statusCounts.SENT ?? 0} sent ·{" "}
+            {statusCounts.FAILED ?? 0} failed · {statusCounts.CANCELLED ?? 0} cancelled
+          </span>
+        </div>
+        {jobs.length ? (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Created</th>
+                  <th>Kind</th>
+                  <th>To</th>
+                  <th>Status</th>
+                  <th>Sent</th>
+                  <th>Detail</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {jobs.map((job) => (
+                  <tr key={job.id}>
+                    <td>{formatDate(job.createdAt)}</td>
+                    <td>{job.kind}</td>
+                    <td className="table-subtle">{job.toEmail}</td>
+                    <td>{job.status}</td>
+                    <td>{job.sentAt ? formatDate(job.sentAt) : "—"}</td>
+                    <td className="table-subtle">
+                      {job.status === "FAILED" ? (job.error ?? "—") : (job.error ?? "")}
+                    </td>
+                    <td>
+                      {job.status === "FAILED" ? (
+                        <form action={retryEmailAction}>
+                          <input type="hidden" name="emailId" value={job.id} />
+                          <button className="btn-secondary product-restore" type="submit">
+                            Retry
+                          </button>
+                        </form>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="row-subtitle">No emails yet. Receipts and reminders will appear here.</p>
+        )}
       </Card>
 
       <Card>

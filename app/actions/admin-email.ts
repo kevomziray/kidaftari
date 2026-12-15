@@ -72,3 +72,23 @@ export async function sendTestEmailAction(formData: FormData): Promise<void> {
   }
   redirect("/admin/email?tested=1");
 }
+
+/** Re-queues a failed email so the next worker run tries again. */
+export async function retryEmailAction(formData: FormData): Promise<void> {
+  await assertSameOrigin();
+  await requireAdmin();
+  const id = String(formData.get("emailId") ?? "");
+
+  const job = await prisma.emailReminder.findUnique({
+    where: { id },
+    select: { id: true, status: true },
+  });
+  if (!job || job.status !== "FAILED") redirect("/admin/email?error=retry");
+
+  await prisma.emailReminder.update({
+    where: { id },
+    data: { status: "PENDING", error: null, sentAt: null, sendAt: new Date() },
+  });
+  revalidatePath("/admin/email");
+  redirect("/admin/email?retried=1");
+}
