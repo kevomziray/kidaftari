@@ -1,0 +1,29 @@
+name: KREDOO scheduler backup
+
+# Fires the reminder worker every five minutes as a backup to cron-job.org.
+# GitHub's scheduler can lag a few minutes under load; that is fine for a
+# fallback. The worker is idempotent, so running twice harms nothing.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Trigger KREDOO worker
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET repository secret is missing" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 40 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            https://kredoo.avast.co.tz/api/cron
