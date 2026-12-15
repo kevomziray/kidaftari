@@ -4,7 +4,7 @@ import { decryptSecret } from "@/lib/crypto";
 import { formatTzs } from "@/lib/formatters";
 import { prisma } from "@/lib/prisma";
 
-export type EmailProviderId = "console" | "resend";
+export type EmailProviderId = "console" | "resend" | "postmark";
 
 export type EmailSettings = {
   provider: EmailProviderId;
@@ -17,13 +17,14 @@ export type EmailSettings = {
 export const EMAIL_PROVIDER_LABELS: Record<EmailProviderId, string> = {
   console: "Console only (development)",
   resend: "Resend",
+  postmark: "Postmark",
 };
 
 export async function getEmailSettings(): Promise<EmailSettings> {
   const row = await prisma.emailSetting.findUnique({ where: { id: "singleton" } });
   if (row) {
     return {
-      provider: row.provider === "resend" ? "resend" : "console",
+      provider: row.provider === "resend" || row.provider === "postmark" ? row.provider : "console",
       apiKey: decryptSecret(row.apiKeyEncrypted),
       fromAddress: row.fromAddress ?? "reminders@kredoo.avast.co.tz",
       fromName: row.fromName ?? "KREDOO",
@@ -35,6 +36,15 @@ export async function getEmailSettings(): Promise<EmailSettings> {
       provider: "resend",
       apiKey: process.env.RESEND_API_KEY,
       fromAddress: process.env.EMAIL_FROM ?? "reminders@kredoo.avast.co.tz",
+      fromName: process.env.EMAIL_FROM_NAME ?? "KREDOO",
+      source: "environment",
+    };
+  }
+  if (process.env.POSTMARK_SERVER_TOKEN) {
+    return {
+      provider: "postmark",
+      apiKey: process.env.POSTMARK_SERVER_TOKEN,
+      fromAddress: process.env.EMAIL_FROM ?? "reminders@mail.avast.co.tz",
       fromName: process.env.EMAIL_FROM_NAME ?? "KREDOO",
       source: "environment",
     };
@@ -66,22 +76,42 @@ export async function sendEmail(message: EmailMessage) {
     return { providerId: null, provider: "console" as const };
   }
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${settings.apiKey}`,
-      "content-type": "application/json",
-      accept: "application/json",
-    },
-    body: JSON.stringify({
-      from: `${settings.fromName} <${settings.fromAddress}>`,
-      to: [message.to],
-      subject: message.subject,
-      text: message.text,
-      ...(message.html ? { html: message.html } : {}),
-    }),
-    signal: AbortSignal.timeout(20_000),
-  });
+  const from = `${settings.fromName} <${settings.fromAddress}>`;
+  const response =
+    settings.provider === "postmark"
+      ? await fetch("https://api.postmarkapp.com/email", {
+          method: "POST",
+          headers: {
+            "x-postmark-server-token": settings.apiKey,
+            "content-type": "application/json",
+            accept: "application/json",
+          },
+          body: JSON.stringify({
+            From: from,
+            To: message.to,
+            Subject: message.subject,
+            TextBody: message.text,
+            ...(message.html ? { HtmlBody: message.html } : {}),
+            MessageStream: "outbound",
+          }),
+          signal: AbortSignal.timeout(20_000),
+        })
+      : await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${settings.apiKey}`,
+            "content-type": "application/json",
+            accept: "application/json",
+          },
+          body: JSON.stringify({
+            from,
+            to: [message.to],
+            subject: message.subject,
+            text: message.text,
+            ...(message.html ? { html: message.html } : {}),
+          }),
+          signal: AbortSignal.timeout(20_000),
+        });
 
   const raw = await response.text();
   if (!response.ok) {
@@ -91,11 +121,12 @@ export async function sendEmail(message: EmailMessage) {
   }
   let id: string | null = null;
   try {
-    id = (JSON.parse(raw) as { id?: string }).id ?? null;
+    const parsed = JSON.parse(raw) as { id?: string; MessageID?: string };
+    id = parsed.id ?? parsed.MessageID ?? null;
   } catch {
     // Accepted without a JSON body; the message was still sent.
   }
-  return { providerId: id, provider: "resend" as const };
+  return { providerId: id, provider: settings.provider };
 }
 
 const MONTHS_SW = [

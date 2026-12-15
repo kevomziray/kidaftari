@@ -90,7 +90,8 @@ export default async function AdminEmailPage({
             <span>Provider</span>
             <select name="provider" defaultValue={settings.provider}>
               <option value="console">Console only (nothing is delivered)</option>
-              <option value="resend">Resend</option>
+              <option value="resend">Resend (api.resend.com)</option>
+              <option value="postmark">Postmark (api.postmarkapp.com)</option>
             </select>
             <small className="field-hint">
               With console, emails are logged and marked sent without leaving the server — useful
