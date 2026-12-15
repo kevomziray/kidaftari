@@ -1,5 +1,6 @@
 import "server-only";
 
+import { emailReceiptsEnabled } from "@/lib/confirmations";
 import { buildReminderEmail, sendEmail } from "@/lib/email";
 import { formatTzs } from "@/lib/formatters";
 import { prisma } from "@/lib/prisma";
@@ -82,6 +83,7 @@ export async function runEmailWorker(now = new Date()): Promise<EmailWorkerOutco
           businessEmail: true,
           plan: true,
           emailRemindersEnabled: true,
+          sendEmailReceipts: true,
           active: true,
         },
       }),
@@ -105,6 +107,51 @@ export async function runEmailWorker(now = new Date()): Promise<EmailWorkerOutco
       });
       outcome.cancelled += 1;
     };
+
+    // Receipts are transactional: immediate, no head-up, and not gated by the
+    // customer's reminder preference.
+    const isReceipt = job.kind === "CREDIT_RECEIPT" || job.kind === "PAYMENT_RECEIPT";
+    if (isReceipt) {
+      if (
+        !business ||
+        !customer ||
+        !business.active ||
+        !customer.active ||
+        !customer.email ||
+        !eligiblePlan(business.plan) ||
+        !emailReceiptsEnabled(business)
+      ) {
+        await cancel("Receipt could not be sent.");
+        continue;
+      }
+      try {
+        const result = await sendEmail({
+          to: customer.email,
+          subject: job.subject,
+          text: job.body,
+        });
+        await prisma.emailReminder.update({
+          where: { id: job.id },
+          data: {
+            status: "SENT",
+            sentAt: new Date(),
+            providerId: result.providerId,
+          },
+        });
+        outcome.sent += 1;
+      } catch (error) {
+        console.error("Receipt email failed", job.id, error);
+        await prisma.emailReminder.update({
+          where: { id: job.id },
+          data: {
+            status: "FAILED",
+            error: (error instanceof Error ? error.message : "Unknown email error").slice(0, 255),
+          },
+        });
+        outcome.failed += 1;
+      }
+      continue;
+    }
 
     if (
       !business ||

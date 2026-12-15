@@ -1,4 +1,8 @@
-import { setEmailRemindersAction } from "@/app/actions/business";
+import {
+  setCreditReceiptsAction,
+  setEmailReceiptsAction,
+  setEmailRemindersAction,
+} from "@/app/actions/business";
 import { revokeOtherSessionsAction, revokeSessionAction } from "@/app/actions/sessions";
 import { BusinessSettingsForm } from "@/components/auth/business-settings-form";
 import { FlashMessage } from "@/components/flash-message";
@@ -19,7 +23,7 @@ const deviceMessages: Record<string, { tone: "success" | "warning"; text: string
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ device?: string; email?: string }>;
+  searchParams: Promise<{ device?: string; email?: string; receipts?: string }>;
 }) {
   const { business: b } = await requirePermission("manage_business");
   const [session, sessions, params] = await Promise.all([
@@ -44,6 +48,21 @@ export default async function SettingsPage({
     searchParams,
   ]);
   const flash = params.device ? deviceMessages[params.device] : null;
+  const creditReceiptsOn = b.sendCreditConfirmations ?? b.plan !== "FREE";
+  const emailReceiptsOn = b.sendEmailReceipts ?? (b.plan === "PRO" || b.plan === "ENTERPRISE");
+  const receiptsFlash = params.receipts
+    ? {
+        tone: "success" as const,
+        text:
+          params.receipts === "credit-on"
+            ? "SMS credit receipts are on."
+            : params.receipts === "credit-off"
+              ? "SMS credit receipts are off."
+              : params.receipts === "email-on"
+                ? "Email receipts are on."
+                : "Email receipts are off.",
+      }
+    : null;
   const emailFlash =
     params.email === "on"
       ? {
@@ -59,6 +78,9 @@ export default async function SettingsPage({
       <PageHeader title="Settings" description="Your business details and preferences." />
       {flash ? <FlashMessage message={flash.text} tone={flash.tone} /> : null}
       {emailFlash ? <FlashMessage message={emailFlash.text} tone={emailFlash.tone} /> : null}
+      {receiptsFlash ? (
+        <FlashMessage message={receiptsFlash.text} tone={receiptsFlash.tone} />
+      ) : null}
       <BusinessSettingsForm
         business={{
           businessName: b.businessName,
@@ -74,6 +96,39 @@ export default async function SettingsPage({
           sendPaymentConfirmations: b.sendPaymentConfirmations,
         }}
       />
+      <Card>
+        <div className="card-heading">
+          <h2>Customer receipts</h2>
+        </div>
+        <p className="row-subtitle">
+          Every credit and every payment can send the customer a receipt. Receipts are transactional
+          confirmations, separate from reminders: they are not affected by the customer&apos;s
+          reminder setting, and email receipts go out immediately.
+        </p>
+        <div className="receipts-row">
+          <form action={setCreditReceiptsAction} className="form-actions">
+            <input type="hidden" name="enabled" value={creditReceiptsOn ? "false" : "true"} />
+            <button className={creditReceiptsOn ? "btn-secondary" : "btn-primary"} type="submit">
+              {creditReceiptsOn ? "Turn off SMS credit receipts" : "Turn on SMS credit receipts"}
+            </button>
+            <span className="row-subtitle">
+              {creditReceiptsOn ? "On" : "Off"} — each SMS uses 1 SMS credit. Payment receipts are
+              set above under &quot;Payment confirmation SMS&quot;.
+            </span>
+          </form>
+          <form action={setEmailReceiptsAction} className="form-actions">
+            <input type="hidden" name="enabled" value={emailReceiptsOn ? "false" : "true"} />
+            <button className={emailReceiptsOn ? "btn-secondary" : "btn-primary"} type="submit">
+              {emailReceiptsOn ? "Turn off email receipts" : "Turn on email receipts"}
+            </button>
+            <span className="row-subtitle">
+              {b.plan === "PRO" || b.plan === "ENTERPRISE"
+                ? `${emailReceiptsOn ? "On" : "Off"} — free, sent to customers who have an email address.`
+                : "Email receipts are part of Pro and Enterprise."}
+            </span>
+          </form>
+        </div>
+      </Card>
       <Card>
         <div className="card-heading">
           <h2>Email reminders</h2>

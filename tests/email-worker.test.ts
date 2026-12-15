@@ -149,6 +149,38 @@ describe("email sending", () => {
     );
   });
 
+  it("sends a receipt immediately even when reminders are off", async () => {
+    vi.mocked(prisma.emailReminder.findMany).mockResolvedValue([
+      job({
+        kind: "CREDIT_RECEIPT",
+        subject: "Credit receipt — TZS 12,000 — Kelvin Shop",
+        body: "Receipt body",
+        sendAt: new Date(NOW.getTime() - 1000),
+        notifyOwnerAt: new Date(NOW.getTime() - 1000),
+      }),
+    ] as never);
+    vi.mocked(prisma.business.findUnique).mockResolvedValue({
+      ...business,
+      emailRemindersEnabled: false,
+      sendEmailReceipts: true,
+    } as never);
+    vi.mocked(prisma.customer.findUnique).mockResolvedValue({
+      ...customer,
+      emailReminderEnabled: false,
+    } as never);
+    vi.mocked(getCustomerBalanceForBusiness).mockResolvedValue(0);
+
+    const outcome = await runEmailWorker(NOW);
+
+    expect(outcome.sent).toBe(1);
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "accounts@neema.co.tz",
+        subject: expect.stringContaining("Credit receipt"),
+      }),
+    );
+    expect(sendSms).not.toHaveBeenCalled();
+  });
   it("cancels when the shop is no longer on Pro or Enterprise", async () => {
     vi.mocked(prisma.emailReminder.findMany).mockResolvedValue([job()] as never);
     vi.mocked(prisma.business.findUnique).mockResolvedValue({

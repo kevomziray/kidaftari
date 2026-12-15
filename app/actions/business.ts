@@ -162,3 +162,36 @@ export async function setEmailRemindersAction(formData: FormData): Promise<void>
   revalidatePath("/settings");
   redirect(`/settings?email=${enabled ? "on" : "off"}`);
 }
+
+/** SMS credit receipts for customers. */
+export async function setCreditReceiptsAction(formData: FormData): Promise<void> {
+  await assertSameOrigin();
+  const actor = await requireActor();
+  assertPermission(actor.membership.role, "manage_business");
+  const enabled = String(formData.get("enabled") ?? "") === "true";
+
+  await prisma.business.update({
+    where: { id: actor.business.id },
+    data: { sendCreditConfirmations: enabled },
+  });
+  revalidatePath("/settings");
+  redirect(`/settings?receipts=credit-${enabled ? "on" : "off"}`);
+}
+
+/** Email receipts for customers. Pro and Enterprise only. */
+export async function setEmailReceiptsAction(formData: FormData): Promise<void> {
+  await assertSameOrigin();
+  const actor = await requireActor();
+  assertPermission(actor.membership.role, "manage_business");
+  const enabled = String(formData.get("enabled") ?? "") === "true";
+  if (enabled && actor.business.plan !== "PRO" && actor.business.plan !== "ENTERPRISE") {
+    redirect("/billing?error=email");
+  }
+
+  await prisma.business.update({
+    where: { id: actor.business.id },
+    data: { sendEmailReceipts: enabled },
+  });
+  revalidatePath("/settings");
+  redirect(`/settings?receipts=email-${enabled ? "on" : "off"}`);
+}

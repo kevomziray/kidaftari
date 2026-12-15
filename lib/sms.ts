@@ -235,6 +235,64 @@ export async function queuePaymentConfirmation(
   });
 }
 
+export function creditConfirmationText(
+  locale: Locale,
+  businessName: string,
+  customerName: string,
+  amountTzs: number,
+  balanceTzs: number,
+  reference: string,
+) {
+  if (locale === "SW") {
+    return `${businessName}: ${customerName}, tumerekodi deni la ${formatTzs(amountTzs)} (${reference}). Salio lako sasa ni ${formatTzs(balanceTzs)}. Asante.`;
+  }
+  return `${businessName}: ${customerName}, we recorded a credit of ${formatTzs(amountTzs)} (${reference}). Your balance is now ${formatTzs(balanceTzs)}. Thank you.`;
+}
+
+export async function queueCreditConfirmation(
+  db: Prisma.TransactionClient,
+  input: {
+    businessId: string;
+    customerId: string;
+    creditId: string;
+    phoneNumber: string | null;
+    senderId: string | null;
+    locale: Locale;
+    businessName: string;
+    customerName: string;
+    amountTzs: number;
+    balanceTzs: number;
+    reference: string;
+    createdById: string;
+  },
+) {
+  if (!input.phoneNumber) return null;
+  const idempotencyKey = `credit-confirmation:${input.creditId}`;
+  return db.smsMessage.upsert({
+    where: { idempotencyKey },
+    create: {
+      businessId: input.businessId,
+      customerId: input.customerId,
+      creditTransactionId: input.creditId,
+      type: "CREDIT_CREATED",
+      phoneNumber: input.phoneNumber,
+      senderId: input.senderId,
+      message: creditConfirmationText(
+        input.locale,
+        input.businessName,
+        input.customerName,
+        input.amountTzs,
+        input.balanceTzs,
+        input.reference,
+      ),
+      idempotencyKey,
+      createdById: input.createdById,
+      scheduledAt: new Date(),
+    },
+    update: {},
+  });
+}
+
 /**
  * The single notice sent to customers who accept exactly one reminder. It reads
  * as a last notice rather than a routine nudge, in the customer's language.

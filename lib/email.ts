@@ -163,6 +163,74 @@ function escapeHtml(value: string) {
     .replaceAll('"', "&quot;");
 }
 
+/** Receipt for a credit or a payment, sent immediately (no head-up needed). */
+export function buildReceiptEmail(input: {
+  kind: "CREDIT_RECEIPT" | "PAYMENT_RECEIPT";
+  locale: "SW" | "EN";
+  businessName: string;
+  businessPhone?: string | null;
+  businessEmail?: string | null;
+  customerName: string;
+  amountTzs: number;
+  balanceTzs: number;
+  reference: string;
+  occurredAt?: Date | null;
+}) {
+  const amount = formatTzs(input.amountTzs);
+  const balance = formatTzs(input.balanceTzs);
+  const date = dateText(input.locale, input.occurredAt ?? new Date());
+  const isCredit = input.kind === "CREDIT_RECEIPT";
+  const contact = [input.businessPhone, input.businessEmail].filter(Boolean).join(" · ");
+
+  const subject =
+    input.locale === "SW"
+      ? `${isCredit ? "Risiti ya deni" : "Risiti ya malipo"} — ${amount} — ${input.businessName}`
+      : `${isCredit ? "Credit receipt" : "Payment receipt"} — ${amount} — ${input.businessName}`;
+
+  const linesSw = isCredit
+    ? [
+        `Tumerekodi deni la ${amount} kwa ${input.customerName}.`,
+        `Kumbukumbu: ${input.reference} · Tarehe: ${date}`,
+        `Salio lako sasa: ${balance}`,
+      ]
+    : [
+        `Tumepokea malipo ya ${amount} kutoka ${input.customerName}.`,
+        `Kumbukumbu: ${input.reference} · Tarehe: ${date}`,
+        `Salio lako sasa: ${balance}`,
+      ];
+  const linesEn = isCredit
+    ? [
+        `We recorded a credit of ${amount} for ${input.customerName}.`,
+        `Reference: ${input.reference} · Date: ${date}`,
+        `Your balance is now: ${balance}`,
+      ]
+    : [
+        `We received your payment of ${amount}.`,
+        `Reference: ${input.reference} · Date: ${date}`,
+        `Your balance is now: ${balance}`,
+      ];
+  const lines = input.locale === "SW" ? linesSw : linesEn;
+
+  const text = `${input.customerName},
+
+${lines.join("\n")}
+
+${input.businessName}${
+    contact
+      ? `
+${contact}`
+      : ""
+  }`;
+
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#17212b;line-height:1.55;max-width:560px">
+  <p>${escapeHtml(input.customerName)},</p>
+  ${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}
+  <p style="color:#64748b">${escapeHtml(input.businessName)}${contact ? `<br>${escapeHtml(contact)}` : ""}</p>
+</div>`;
+
+  return { subject, text, html };
+}
+
 /** Professional reminder, written for accounts departments. */
 export function buildReminderEmail(input: {
   locale: "SW" | "EN";

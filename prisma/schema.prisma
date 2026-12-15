@@ -143,6 +143,10 @@ model Business {
   sendPaymentConfirmations    Boolean   @default(true)
   /// Email reminders are a Pro/Enterprise feature and are off until the owner enables them.
   emailRemindersEnabled       Boolean   @default(false)
+  /// Customer receipts. Null means the plan default: on for paid plans.
+  sendCreditConfirmations     Boolean?
+  /// Email receipts for Pro/Enterprise. Null means the plan default.
+  sendEmailReceipts           Boolean?
   allowCustomerOverpayments   Boolean   @default(false)
   smsSenderId                 String?   @db.VarChar(32)
   onboardingStep              Int       @default(1)

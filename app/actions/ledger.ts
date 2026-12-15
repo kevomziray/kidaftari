@@ -13,7 +13,8 @@ import { assertPermission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { scheduleCreditReminders } from "@/lib/reminders";
-import { queuePaymentConfirmation, reminderText } from "@/lib/sms";
+import { creditReceiptsEnabled, queueEmailReceipt } from "@/lib/confirmations";
+import { queueCreditConfirmation, queuePaymentConfirmation, reminderText } from "@/lib/sms";
 import { requireActor } from "@/lib/tenant";
 import {
   getCustomerBalanceForBusiness,
@@ -196,6 +197,38 @@ export async function recordCreditAction(_: ActionState, formData: FormData): Pr
         dueDate,
         createdById: actor.user.id,
       });
+      {
+        const balanceAfter = await getCustomerBalanceForBusiness(
+          actor.business.id,
+          customer.id,
+          tx,
+        );
+        if (creditReceiptsEnabled(actor.business)) {
+          await queueCreditConfirmation(tx, {
+            businessId: actor.business.id,
+            customerId: customer.id,
+            creditId: transaction.id,
+            phoneNumber: customer.phone ?? customer.normalizedPhone,
+            senderId: actor.business.smsSenderId ?? process.env.SMS_SENDER_ID ?? null,
+            locale: customer.preferredLanguage,
+            businessName: actor.business.businessName,
+            customerName: customer.fullName,
+            amountTzs: transaction.amount,
+            balanceTzs: balanceAfter ?? 0,
+            reference: transaction.transactionNumber,
+            createdById: actor.user.id,
+          });
+        }
+        await queueEmailReceipt(tx, {
+          business: actor.business,
+          customer,
+          kind: "CREDIT_RECEIPT",
+          amountTzs: transaction.amount,
+          balanceTzs: balanceAfter ?? 0,
+          reference: transaction.transactionNumber,
+          recordId: transaction.id,
+        });
+      }
       await writeAuditLog(
         {
           businessId: actor.business.id,
@@ -322,6 +355,16 @@ export async function recordPaymentAction(
             createdById: actor.user.id,
           });
         }
+        await queueEmailReceipt(tx, {
+          business: actor.business,
+          customer,
+          kind: "PAYMENT_RECEIPT",
+          amountTzs: payment.amount,
+          balanceTzs: remainingTzs,
+          reference: payment.paymentNumber,
+          recordId: payment.id,
+          occurredAt: payment.paymentDate,
+        });
         await writeAuditLog(
           {
             businessId: actor.business.id,
@@ -557,6 +600,9 @@ type ApprovalCustomer = {
   fullName: string;
   reminderMode: "SMS" | "FINAL_ONLY" | "NONE";
   preferredLanguage: "EN" | "SW";
+  phone?: string | null;
+  normalizedPhone?: string | null;
+  email?: string | null;
 };
 
 /** Creates the credit an owner has approved, reusing the normal bookkeeping. */
@@ -606,6 +652,43 @@ async function persistApprovedCredit(
     creditTransactionId: transaction.id,
     dueDate: input.dueDate,
     createdById: actor.user.id,
+  });
+
+  // The approved credit also gets its receipts.
+  const balanceAfter = await getCustomerBalanceForBusiness(
+    actor.business.id,
+    input.customer.id,
+    tx,
+  );
+  if (creditReceiptsEnabled(actor.business)) {
+    await queueCreditConfirmation(tx, {
+      businessId: actor.business.id,
+      customerId: input.customer.id,
+      creditId: transaction.id,
+      phoneNumber: input.customer.phone ?? input.customer.normalizedPhone ?? null,
+      senderId: actor.business.smsSenderId ?? process.env.SMS_SENDER_ID ?? null,
+      locale: input.customer.preferredLanguage,
+      businessName: actor.business.businessName,
+      customerName: input.customer.fullName,
+      amountTzs: transaction.amount,
+      balanceTzs: balanceAfter ?? 0,
+      reference: transaction.transactionNumber,
+      createdById: actor.user.id,
+    });
+  }
+  await queueEmailReceipt(tx, {
+    business: actor.business,
+    customer: {
+      id: input.customer.id,
+      fullName: input.customer.fullName,
+      email: input.customer.email ?? null,
+      preferredLanguage: input.customer.preferredLanguage,
+    },
+    kind: "CREDIT_RECEIPT",
+    amountTzs: transaction.amount,
+    balanceTzs: balanceAfter ?? 0,
+    reference: transaction.transactionNumber,
+    recordId: transaction.id,
   });
 
   return transaction;
