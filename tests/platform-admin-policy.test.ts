@@ -153,4 +153,25 @@ describe("admin migration isolation", () => {
     expect(migration).toContain("admin_audit_logs is append-only");
     expect(migration).toContain("ENABLE ROW LEVEL SECURITY");
   });
+
+  it("keeps the MFA migration limited to admin tables and columns", () => {
+    const mfaMigration = fs.readFileSync(
+      path.join(
+        process.cwd(),
+        "prisma",
+        "migrations",
+        "20261223160000_platform_admin_mfa",
+        "migration.sql",
+      ),
+      "utf8",
+    );
+    expect(mfaMigration).toContain('ALTER TABLE "admin_users" ADD COLUMN');
+    const altered = [...mfaMigration.matchAll(/ALTER TABLE "([^"]+)"/g)].map((match) => match[1]);
+    expect(altered.length).toBeGreaterThan(0);
+    expect(altered.every((table) => table.startsWith("admin_"))).toBe(true);
+    const created = [...mfaMigration.matchAll(/CREATE TABLE "([^"]+)"/g)].map((match) => match[1]);
+    expect(created.sort()).toEqual(["admin_login_challenges", "admin_recovery_codes"]);
+    expect(mfaMigration).toContain("ENABLE ROW LEVEL SECURITY");
+    expect(mfaMigration).not.toMatch(/ALTER TABLE[^;]*"(Business|User|Customer|Payment)"/);
+  });
 });

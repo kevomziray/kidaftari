@@ -9,6 +9,7 @@ import {
   smsDeliveryRate,
 } from "@/lib/admin/metrics";
 import { maskPhone } from "@/lib/admin/format";
+import { decryptSecret } from "@/lib/crypto";
 
 export const ADMIN_DIRECTORY_PAGE_SIZE = 20;
 
@@ -761,4 +762,28 @@ export async function listOwnAdminSessions(adminId: string) {
       userAgent: true,
     },
   });
+}
+export async function getAdminMfaStatus(adminId: string) {
+  const [admin, unusedRecoveryCodes] = await Promise.all([
+    prisma.adminUser.findUnique({
+      where: { id: adminId },
+      select: { mfaEnabled: true, mfaSecretEncrypted: true },
+    }),
+    prisma.adminRecoveryCode.count({ where: { adminId, usedAt: null } }),
+  ]);
+  return {
+    mfaEnabled: Boolean(admin?.mfaEnabled),
+    setupStarted: Boolean(admin?.mfaSecretEncrypted) && !admin?.mfaEnabled,
+    unusedRecoveryCodes,
+  };
+}
+
+/** Pending TOTP secret for the currently authenticated admin's setup screen. */
+export async function getAdminPendingMfaSecret(adminId: string): Promise<string | null> {
+  const admin = await prisma.adminUser.findUnique({
+    where: { id: adminId },
+    select: { mfaEnabled: true, mfaSecretEncrypted: true },
+  });
+  if (!admin || admin.mfaEnabled || !admin.mfaSecretEncrypted) return null;
+  return decryptSecret(admin.mfaSecretEncrypted);
 }

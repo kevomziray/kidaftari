@@ -1034,6 +1034,9 @@ model AdminUser {
   passwordHash String    @db.VarChar(255)
   active       Boolean   @default(true)
   timezone     String    @default("Africa/Dar_es_Salaam") @db.VarChar(64)
+  mfaEnabled   Boolean   @default(false)
+  /// AES-256-GCM encrypted TOTP secret (lib/crypto.ts); never returned to the client.
+  mfaSecretEncrypted String? @db.Text
   createdAt    DateTime  @default(now())
   lastLoginAt  DateTime?
 
@@ -1043,6 +1046,8 @@ model AdminUser {
   supportRequests AdminSupportRequest[]            @relation("SupportRequester")
   reviewedSupport AdminSupportRequest[]            @relation("SupportReviewer")
   savedViews      AdminSavedView[]
+  loginChallenges AdminLoginChallenge[]
+  recoveryCodes   AdminRecoveryCode[]
 
   @@index([role])
   @@map("admin_users")
@@ -1152,4 +1157,38 @@ model AdminLoginAttempt {
 
   @@index([keyHash, createdAt])
   @@map("admin_login_attempts")
+}
+/// Short-lived second-factor challenge after a correct password. The cookie
+/// carries the raw token; only its hash is stored here.
+model AdminLoginChallenge {
+  id        String    @id @default(uuid()) @db.Uuid
+  adminId   String    @db.Uuid
+  tokenHash String    @unique @db.VarChar(255)
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  ipAddress String?   @db.VarChar(64)
+  userAgent String?   @db.VarChar(512)
+  createdAt DateTime  @default(now())
+
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([expiresAt])
+  @@map("admin_login_challenges")
+}
+
+/// One-time MFA recovery codes. Only SHA-256 hashes of high-entropy codes are
+/// stored; a code is consumed on first use.
+model AdminRecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  adminId   String    @db.Uuid
+  codeHash  String    @db.VarChar(255)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@map("admin_recovery_codes")
 }

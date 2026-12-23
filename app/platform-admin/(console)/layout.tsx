@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AdminNav } from "@/components/platform-admin/admin-nav";
 import { logoutAdminAction } from "@/app/platform-admin/actions";
 import { getAdminActor } from "@/lib/admin/auth";
+import { getAdminMfaStatus } from "@/lib/admin/data";
 import { ADMIN_NAV, ADMIN_ROLE_LABELS, hasAdminPermission, isAdminRole } from "@/lib/admin/roles";
 
 export const metadata: Metadata = { title: "Console" };
@@ -15,6 +16,7 @@ export default async function PlatformAdminConsoleLayout({
 }) {
   const actor = await getAdminActor();
   if (!actor) redirect("/platform-admin/login");
+  const mfa = await getAdminMfaStatus(actor.id);
   const links = ADMIN_NAV.filter((item) => hasAdminPermission(actor.role, item.permission)).map(
     (item) => ({ href: item.href, label: item.label }),
   );
@@ -50,7 +52,8 @@ export default async function PlatformAdminConsoleLayout({
         <div className="pa-topbar">
           <div>
             <strong>Read-only oversight</strong> · core tenant data cannot be changed from this
-            console
+            console{" "}
+            {!mfa.mfaEnabled ? <Link href="/platform-admin/settings/mfa">· Enable MFA</Link> : null}
           </div>
           <div>Times shown in Africa/Dar_es_Salaam (EAT)</div>
         </div>

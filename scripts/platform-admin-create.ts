@@ -7,6 +7,9 @@
  *     --role=PLATFORM_OWNER
  *
  * Add --reset to update an existing account's password and role.
+ * Add --reset-mfa (with an existing account) to disable MFA and remove recovery
+ * codes when an authenticator and all recovery codes are lost. This is a
+ * break-glass operation and requires database access.
  * Never pass the password as a command-line argument; it is read from the
  * PLATFORM_ADMIN_PASSWORD environment variable for this command only.
  */
@@ -26,6 +29,7 @@ async function main() {
   const name = arg("name")?.trim();
   const role = arg("role") ?? "PLATFORM_OWNER";
   const reset = process.argv.includes("--reset");
+  const resetMfa = process.argv.includes("--reset-mfa");
   const password = process.env.PLATFORM_ADMIN_PASSWORD;
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -42,21 +46,50 @@ async function main() {
   }
 
   const existing = await prisma.adminUser.findUnique({ where: { email } });
-  if (existing && !reset) {
-    throw new Error("An admin with that email already exists. Pass --reset to update it.");
+  if (existing && !reset && !resetMfa) {
+    throw new Error(
+      "An admin with that email already exists. Pass --reset to update it or --reset-mfa to reset MFA.",
+    );
+  }
+  if (resetMfa && !existing) {
+    throw new Error("--reset-mfa requires an existing admin account.");
   }
 
   const passwordHash = await bcrypt.hash(password, 12);
   if (existing) {
-    await prisma.adminUser.update({
-      where: { email },
-      data: { name, role, passwordHash, active: true },
-    });
-    await prisma.adminSession.updateMany({
-      where: { adminId: existing.id, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    console.log(`Updated platform admin ${email} (${role}); existing sessions revoked.`);
+    if (reset) {
+      await prisma.adminUser.update({
+        where: { email },
+        data: { name, role, passwordHash, active: true },
+      });
+      await prisma.adminSession.updateMany({
+        where: { adminId: existing.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      console.log(`Updated platform admin ${email} (${role}); existing sessions revoked.`);
+    }
+    if (resetMfa) {
+      await prisma.adminUser.update({
+        where: { id: existing.id },
+        data: { mfaEnabled: false, mfaSecretEncrypted: null },
+      });
+      await prisma.adminRecoveryCode.deleteMany({ where: { adminId: existing.id } });
+      await prisma.adminLoginChallenge.deleteMany({ where: { adminId: existing.id } });
+      await prisma.adminSession.updateMany({
+        where: { adminId: existing.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await prisma.adminAuditLog.create({
+        data: {
+          action: "ADMIN_MFA_RESET_BY_CLI",
+          targetType: "admin_user",
+          targetId: existing.id,
+          reason: "Break-glass --reset-mfa CLI operation",
+          after: { mfaEnabled: false },
+        },
+      });
+      console.log(`Reset MFA for ${email}; sessions revoked and recovery codes removed.`);
+    }
   } else {
     await prisma.adminUser.create({
       data: { email, name, role, passwordHash },

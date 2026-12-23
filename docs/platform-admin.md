@@ -22,9 +22,9 @@ tenant auth and the legacy `/admin` console are untouched.
   refund, device revoke, ownership transfer) are not exposed as documented,
   permission-checked domain services. Therefore they are read-only in the new
   console; see the implementation map.
-- Database is used as a shared database with real records. The new migration
-  was generated but **not applied** in this work (no disposable local/test
-  database is available in this environment). Apply it only after review in a
+- Database is used as a shared database with real records. The new migrations
+  were generated but **not applied** in this work (no disposable local/test
+  database is available in this environment). Apply them only after review in a
   disposable database, then production with explicit approval.
 
 ## Isolation and security model
@@ -44,6 +44,15 @@ tenant auth and the legacy `/admin` console are untouched.
   `PLATFORM_ADMIN_PASSWORD`.
 - Login throttling: 5 failures per account in 15 minutes (hashed key,
   `admin_login_attempts`). Failed and successful sign-ins are audited.
+- MFA: authenticator-app TOTP (RFC 6238, 6 digits, 30 seconds) as a second login
+  step. The TOTP secret is AES-256-GCM encrypted at rest with the existing
+  `AUTH_SECRET`-derived key. A correct password issues a five-minute challenge
+  (hashed token, one active challenge per admin, five attempts); only a valid
+  TOTP code or a single-use recovery code creates an admin session. Ten
+  recovery codes are generated once and stored only as SHA-256 hashes. MFA
+  failures are throttled across challenges (5 per 15 minutes), independent of
+  password failures. MFA is enrolled/disabled in Admin settings with password
+  step-up.
 - CSRF: server actions call the existing `assertSameOrigin()` checks. No broad
   CORS headers. No raw SQL console, database browser or generic editor.
 - RBAC is enforced server-side in pages, server actions and API handlers.
@@ -83,6 +92,7 @@ Roles are defined in `lib/admin/roles.ts`; unknown roles receive no permissions.
 | Feature                                | Implementation                                                                                                                                                                                                            |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Admin login/logout/admin identity      | `/platform-admin/login`, `admin_users`, `admin_sessions`                                                                                                                                                                  |
+| MFA enrolment/verification             | `/platform-admin/settings/mfa`, TOTP challenge at `/platform-admin/login/mfa`, 10 one-time recovery codes, encrypted secret, audited enrolment/disable                                                                    |
 | Role-based access, server-side 401/403 | pages, server actions, `/api/platform-admin/*`                                                                                                                                                                            |
 | Overview                               | registrations, activated, inactive, paid conversion, plan distribution, collected/pending/failed payment attempts, estimated MRR/ARR, SMS totals/delivery/cost/credits, reminder counts, heartbeat, near-limit businesses |
 | Business directory                     | read-only search by name/tenant ID/owner name+phone/email/location, plan/status filters, pagination, saved views                                                                                                          |
@@ -115,9 +125,9 @@ Roles are defined in `lib/admin/roles.ts`; unknown roles receive no permissions.
 - Database-enforced read-only role for admin projections: not created because it
   would require grants on core tables (outside this scope). Runtime read-only
   transactions are implemented. Requires separate infrastructure approval.
-- Admin MFA enrolment: not implemented; password step-up is enforced for
-  sensitive admin changes. Admin password recovery/self-registration is not
-  implemented (provision via script, reset via `--reset`).
+- Admin password recovery/self-registration is not implemented (provision via
+  script, reset via `--reset`). MFA is available but optional per admin account;
+  deciding whether to enforce enrolment for every role is a product decision.
 - CSV/data exports: not implemented.
 
 ## Files added
@@ -126,8 +136,12 @@ Roles are defined in `lib/admin/roles.ts`; unknown roles receive no permissions.
   only (no existing model changed).
 - `prisma/migrations/20261223150000_platform_admin_console/migration.sql` —
   creates only `admin_*` tables/indexes/FKs, RLS/revoke statements, and the
-  append-only triggers. **Not applied to any database in this work.**
-- `lib/admin/{roles,auth,audit,data,metrics,format}.ts`
+  append-only triggers.
+- `prisma/migrations/20261223160000_platform_admin_mfa/migration.sql` — adds
+  only `admin_users.mfaEnabled` / `mfaSecretEncrypted` plus
+  `admin_login_challenges` and `admin_recovery_codes` (RLS/revoke included).
+  **Neither migration has been applied to any database in this work.**
+- `lib/admin/{roles,auth,audit,data,metrics,format,totp,action-state}.ts`
 - `app/platform-admin/` (login, console routes, server actions, isolated CSS)
 - `components/platform-admin/*`
 - `app/api/platform-admin/{businesses,audit}/route.ts`
@@ -140,9 +154,10 @@ were changed.
 
 ## Provisioning and deployment
 
-1. Review the new migration and apply it to a **disposable local/test database**
-   first (`prisma migrate deploy`). The migration adds no core columns, tables,
-   indexes, privileges or data changes; it only creates `admin_*` objects.
+1. Review both new migrations and apply them to a **disposable local/test
+   database** first (`prisma migrate deploy`). They add no core columns, tables,
+   indexes, privileges or data changes; they only create/extend `admin_*`
+   objects.
 2. Apply to production only with explicit approval.
 3. Provision the first Platform Owner (no default credentials):
 
@@ -154,10 +169,20 @@ were changed.
    ```
 
    Add `--reset` to update an existing account; existing sessions are revoked.
+   Add `--reset-mfa` (with the same email) to disable MFA, remove recovery codes
+   and revoke sessions when an administrator has lost both the authenticator and
+   all recovery codes. This is a break-glass operation requiring database access;
+   it is audited as `ADMIN_MFA_RESET_BY_CLI`.
 
 4. No new runtime environment variables are required. The `PLATFORM_ADMIN_PASSWORD`
-   variable is read only by the provisioning command.
-5. The migration must be applied before sign-in works. Without the tables the
+   variable is read only by the provisioning command. MFA encryption uses the
+   existing `AUTH_SECRET`; changing `AUTH_SECRET` invalidates enrolled TOTP
+   secrets (admins must re-enrol MFA).
+5. After the first sign-in, open **Admin settings → Manage MFA**, add the
+   account to an authenticator app (manual secret entry), confirm a 6-digit
+   code, and store the ten recovery codes offline. Repeat for every admin
+   account. Enrolment is optional per account in this version.
+6. The migrations must be applied before sign-in works. Without the tables the
    console fails closed (login reports unavailable; no tenant access).
 
 ## Tests in this work
@@ -170,7 +195,10 @@ were changed.
   overview and data-gap reporting.
 - `tests/platform-admin-auth.test.ts`: tenant cookie cannot authenticate admin,
   dedicated cookie + active role required, expiry/revocation rejection, token
-  hashing, login throttle, password step-up.
+  hashing, login throttle, MFA challenge isolation/hashing, recovery-code
+  consumption, MFA failure throttling, password step-up.
+- `tests/platform-admin-totp.test.ts`: RFC 6238 vector, TOTP window, secret/URI
+  generation, recovery-code uniqueness/format/hashing.
 - `tests/platform-admin-api.test.ts`: 401 for unauthenticated/tenant-only
   callers, 403 for missing permission, safe masked 200 projection, no-store.
 
@@ -179,7 +207,7 @@ made. Database integration verification (migration application, read-only
 role/transaction against real PostgreSQL) was not possible in this environment
 and remains a deployment step.
 
-Verified on 2026-12-23: 26 test files / 188 tests passed, lint 0 errors, type
+Verified on 2026-12-23: 27 test files / 196 tests passed, lint 0 errors, type
 check passed, production build passed. A local production server check confirmed
 that an unauthenticated admin request redirects to the admin login, a tenant
 cookie cannot enter the console, the admin API returns 401 without an admin
@@ -195,7 +223,7 @@ until the migration is reviewed and applied.
   Recommended before treating `/platform-admin` as the only admin surface.
 - Approve or reject a dedicated read-only PostgreSQL role and deployment
   credentials for admin projections.
-- Approve admin MFA design/enrolment, admin password recovery and any export
-  capability.
+- Decide whether MFA enrolment must be mandatory for all admin roles; admin
+  password recovery and any export capability still need approval.
 - Decide whether any missing core commands should be designed as documented,
   permission-checked domain services; until then those features remain read-only.

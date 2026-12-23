@@ -7,20 +7,33 @@ import { assertSameOrigin } from "@/lib/csrf";
 import { prisma } from "@/lib/prisma";
 import {
   clearAdminLoginFailures,
+  clearAdminLoginChallengeCookie,
+  clearAdminMfaFailures,
+  createAdminLoginChallenge,
   createAdminSession,
+  generateAndStoreAdminRecoveryCodes,
   getAdminActor,
+  getAdminLoginChallenge,
+  markAdminLoginChallengeUsed,
   isAdminLoginRateLimited,
+  isAdminMfaRateLimited,
   recordAdminLoginFailure,
+  recordAdminMfaFailure,
   revokeAdminSessionsFor,
   revokeCurrentAdminSession,
   revokeOtherAdminSessions,
   verifyAdminCredentials,
+  verifyAdminRecoveryCode,
   verifyAdminStepUp,
+  verifyAdminTotpForAdmin,
   type AdminActor,
 } from "@/lib/admin/auth";
 import { adminRequestMeta, writeAdminAudit } from "@/lib/admin/audit";
 import { businessExists } from "@/lib/admin/data";
 import { hasAdminPermission, isAdminRole, type AdminPermission } from "@/lib/admin/roles";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { generateTotpSecret, verifyTotp } from "@/lib/admin/totp";
+import type { AdminMfaActionState } from "@/lib/admin/action-state";
 import type { ActionState } from "@/lib/validation";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -69,6 +82,7 @@ export async function loginAdminAction(_: ActionState, formData: FormData): Prom
   const email = clean(formData, "email", 320).toLowerCase();
   const password = String(formData.get("password") ?? "").slice(0, 200);
   if (!email || !password) return { message: "Enter your admin email and password." };
+  let destination = "/platform-admin";
   try {
     await assertSameOrigin();
     const meta = await adminRequestMeta();
@@ -99,20 +113,268 @@ export async function loginAdminAction(_: ActionState, formData: FormData): Prom
       return { message: "Email or password is incorrect." };
     }
     await clearAdminLoginFailures(email).catch(() => undefined);
+    const actor = { id: admin.id, email: admin.email, role: admin.role };
+    if (admin.mfaEnabled) {
+      await createAdminLoginChallenge(admin.id, meta);
+      await writeAdminAudit({
+        actor,
+        action: "ADMIN_MFA_CHALLENGE_ISSUED",
+        targetType: "admin_user",
+        targetId: admin.id,
+        ...meta,
+      }).catch(() => undefined);
+      destination = "/platform-admin/login/mfa";
+    } else {
+      await createAdminSession(admin.id, meta);
+      await prisma.adminUser
+        .update({ where: { id: admin.id }, data: { lastLoginAt: new Date() } })
+        .catch(() => undefined);
+      await writeAdminAudit({
+        actor,
+        action: "ADMIN_LOGIN_SUCCEEDED",
+        ...meta,
+      }).catch(() => undefined);
+    }
+  } catch {
+    console.error("Admin sign-in failed");
+    return { message: "Sign-in is unavailable. Try again." };
+  }
+  redirect(destination);
+}
+
+export async function completeAdminMfaLoginAction(
+  _: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const code = clean(formData, "code", 40);
+  if (!code) return { message: "Enter the 6-digit code or a recovery code." };
+  try {
+    await assertSameOrigin();
+    const meta = await adminRequestMeta();
+    const challenge = await getAdminLoginChallenge();
+    if (!challenge) {
+      await clearAdminLoginChallengeCookie();
+      return { message: "Your sign-in session expired. Start again." };
+    }
+    const admin = challenge.admin;
+    const actor = { id: admin.id, email: admin.email, role: admin.role };
+    if (await isAdminMfaRateLimited(admin.email)) {
+      await markAdminLoginChallengeUsed(challenge.id);
+      await writeAdminAudit({
+        actor,
+        action: "ADMIN_MFA_FAILED",
+        targetType: "admin_user",
+        targetId: admin.id,
+        reason: "Too many incorrect second factors",
+        ...meta,
+      }).catch(() => undefined);
+      return { message: "Too many incorrect codes. Wait 15 minutes and sign in again." };
+    }
+    const compact = code.replace(/\s+/g, "");
+    let method: "TOTP" | "RECOVERY_CODE" | null = null;
+    if (/^\d{6}$/.test(compact) && (await verifyAdminTotpForAdmin(admin.id, compact))) {
+      method = "TOTP";
+    } else if (compact.length >= 12 && (await verifyAdminRecoveryCode(admin.id, code))) {
+      method = "RECOVERY_CODE";
+    }
+    if (!method) {
+      await recordAdminMfaFailure(admin.email).catch(() => undefined);
+      const attempts = challenge.attempts + 1;
+      await prisma.adminLoginChallenge.update({
+        where: { id: challenge.id },
+        data: { attempts, ...(attempts >= 5 ? { usedAt: new Date() } : {}) },
+      });
+      await writeAdminAudit({
+        actor,
+        action: "ADMIN_MFA_FAILED",
+        targetType: "admin_user",
+        targetId: admin.id,
+        reason: "Incorrect second factor",
+        ...meta,
+      }).catch(() => undefined);
+      if (attempts >= 5) {
+        await clearAdminLoginChallengeCookie();
+        return { message: "Too many incorrect codes. Start sign-in again." };
+      }
+      return { message: "That code is not valid. Try again." };
+    }
+    await clearAdminMfaFailures(admin.email).catch(() => undefined);
+    await markAdminLoginChallengeUsed(challenge.id);
     await createAdminSession(admin.id, meta);
     await prisma.adminUser
       .update({ where: { id: admin.id }, data: { lastLoginAt: new Date() } })
       .catch(() => undefined);
     await writeAdminAudit({
-      actor: { id: admin.id, email: admin.email, role: admin.role },
+      actor,
       action: "ADMIN_LOGIN_SUCCEEDED",
+      targetType: "admin_user",
+      targetId: admin.id,
+      after: { mfa: method },
       ...meta,
     }).catch(() => undefined);
+    if (method === "RECOVERY_CODE") {
+      await writeAdminAudit({
+        actor,
+        action: "ADMIN_RECOVERY_CODE_USED",
+        targetType: "admin_user",
+        targetId: admin.id,
+        ...meta,
+      }).catch(() => undefined);
+    }
   } catch {
-    console.error("Admin sign-in failed");
-    return { message: "Sign-in is unavailable. Try again." };
+    console.error("Admin MFA verification failed");
+    return { message: "Verification is unavailable. Try again." };
   }
   redirect("/platform-admin");
+}
+
+export async function startAdminMfaSetupAction(
+  _: AdminMfaActionState,
+  formData: FormData,
+): Promise<AdminMfaActionState> {
+  void formData;
+  const actor = await getAdminActor();
+  if (!actor) return { message: "Your admin session has expired. Sign in again." };
+  try {
+    await assertSameOrigin();
+    const admin = await prisma.adminUser.findUnique({
+      where: { id: actor.id },
+      select: { mfaEnabled: true },
+    });
+    if (!admin) return { message: "Admin account not found." };
+    if (admin.mfaEnabled) return { message: "MFA is already enabled." };
+    const secret = generateTotpSecret();
+    await prisma.adminUser.update({
+      where: { id: actor.id },
+      data: { mfaEnabled: false, mfaSecretEncrypted: encryptSecret(secret) },
+    });
+    const meta = await adminRequestMeta();
+    await writeAdminAudit({
+      actor,
+      action: "ADMIN_MFA_SETUP_STARTED",
+      targetType: "admin_user",
+      targetId: actor.id,
+      ...meta,
+    }).catch(() => undefined);
+    revalidatePath("/platform-admin/settings/mfa");
+  } catch {
+    console.error("Admin MFA setup failed");
+    return { message: "MFA setup could not start. Try again." };
+  }
+  redirect("/platform-admin/settings/mfa");
+}
+
+export async function confirmAdminMfaSetupAction(
+  _: AdminMfaActionState,
+  formData: FormData,
+): Promise<AdminMfaActionState> {
+  const actor = await getAdminActor();
+  if (!actor) return { message: "Your admin session has expired. Sign in again." };
+  const code = clean(formData, "code", 6);
+  const password = String(formData.get("password") ?? "").slice(0, 200);
+  try {
+    await assertSameOrigin();
+    if (!password) return { message: "Enter your admin password to confirm." };
+    if (!/^\d{6}$/.test(code)) {
+      return { message: "Enter the 6-digit code from your authenticator app." };
+    }
+    if (!(await verifyAdminStepUp(actor, password))) {
+      await recordStepUpFailure(actor, "enable_mfa");
+      return { message: "Re-enter your admin password to confirm this change." };
+    }
+    const admin = await prisma.adminUser.findUnique({
+      where: { id: actor.id },
+      select: { mfaEnabled: true, mfaSecretEncrypted: true },
+    });
+    if (!admin) return { message: "Admin account not found." };
+    if (admin.mfaEnabled) return { message: "MFA is already enabled." };
+    if (!admin.mfaSecretEncrypted) return { message: "Start MFA setup first." };
+    const secret = decryptSecret(admin.mfaSecretEncrypted);
+    if (!secret || !verifyTotp(secret, code)) {
+      await writeAdminAudit({
+        actor,
+        action: "ADMIN_MFA_SETUP_FAILED",
+        targetType: "admin_user",
+        targetId: actor.id,
+        reason: "Invalid authenticator code",
+        ...(await adminRequestMeta()),
+      }).catch(() => undefined);
+      return { message: "That code is not valid. Check your device time and try again." };
+    }
+    const recoveryCodes = await generateAndStoreAdminRecoveryCodes(actor.id);
+    await prisma.adminUser.update({ where: { id: actor.id }, data: { mfaEnabled: true } });
+    const meta = await adminRequestMeta();
+    await writeAdminAudit({
+      actor,
+      action: "ADMIN_MFA_ENABLED",
+      targetType: "admin_user",
+      targetId: actor.id,
+      after: { recoveryCodesIssued: recoveryCodes.length },
+      ...meta,
+    }).catch(() => undefined);
+    revalidatePath("/platform-admin/settings");
+    revalidatePath("/platform-admin/settings/mfa");
+    return {
+      success: true,
+      message: "MFA is enabled. Save these recovery codes now; they are shown only once.",
+      recoveryCodes,
+    };
+  } catch {
+    console.error("Admin MFA enable failed");
+    return { message: "MFA could not be enabled. Try again." };
+  }
+}
+
+export async function disableAdminMfaAction(
+  _: AdminMfaActionState,
+  formData: FormData,
+): Promise<AdminMfaActionState> {
+  const actor = await getAdminActor();
+  if (!actor) return { message: "Your admin session has expired. Sign in again." };
+  const password = String(formData.get("password") ?? "").slice(0, 200);
+  const code = clean(formData, "code", 40);
+  try {
+    await assertSameOrigin();
+    if (!password || !code) return { message: "Enter your password and a current code." };
+    if (!(await verifyAdminStepUp(actor, password))) {
+      await recordStepUpFailure(actor, "disable_mfa");
+      return { message: "Re-enter your admin password to confirm this change." };
+    }
+    const compact = code.replace(/\s+/g, "");
+    const valid = /^\d{6}$/.test(compact)
+      ? await verifyAdminTotpForAdmin(actor.id, compact)
+      : await verifyAdminRecoveryCode(actor.id, code);
+    if (!valid) {
+      await writeAdminAudit({
+        actor,
+        action: "ADMIN_MFA_DISABLE_FAILED",
+        targetType: "admin_user",
+        targetId: actor.id,
+        reason: "Invalid code",
+        ...(await adminRequestMeta()),
+      }).catch(() => undefined);
+      return { message: "That code is not valid." };
+    }
+    await prisma.adminUser.update({
+      where: { id: actor.id },
+      data: { mfaEnabled: false, mfaSecretEncrypted: null },
+    });
+    await prisma.adminRecoveryCode.deleteMany({ where: { adminId: actor.id } });
+    const meta = await adminRequestMeta();
+    await writeAdminAudit({
+      actor,
+      action: "ADMIN_MFA_DISABLED",
+      targetType: "admin_user",
+      targetId: actor.id,
+      ...meta,
+    }).catch(() => undefined);
+    revalidatePath("/platform-admin/settings");
+    revalidatePath("/platform-admin/settings/mfa");
+    return { success: true, message: "MFA disabled. Your next sign-in will not require a code." };
+  } catch {
+    console.error("Admin MFA disable failed");
+    return { message: "MFA could not be disabled. Try again." };
+  }
 }
 
 export async function logoutAdminAction() {

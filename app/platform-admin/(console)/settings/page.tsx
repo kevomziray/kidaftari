@@ -9,7 +9,12 @@ import {
   RevokeOwnSessionsForm,
 } from "@/components/platform-admin/admin-forms";
 import { requireAdminPage } from "@/lib/admin/auth";
-import { listAdminAccounts, listOwnAdminSessions, listSavedViews } from "@/lib/admin/data";
+import {
+  getAdminMfaStatus,
+  listAdminAccounts,
+  listOwnAdminSessions,
+  listSavedViews,
+} from "@/lib/admin/data";
 import { formatAdminDateTime } from "@/lib/admin/format";
 import {
   ADMIN_ROLE_IDS,
@@ -50,10 +55,11 @@ export default async function PlatformAdminSettingsPage() {
   const canRevokeOwn = hasAdminPermission(actor.role, "settings:write");
   const canManageViews = hasAdminPermission(actor.role, "saved_views:write");
 
-  const [sessions, views, accounts] = await Promise.all([
+  const [sessions, views, accounts, mfaStatus] = await Promise.all([
     listOwnAdminSessions(actor.id),
     listSavedViews(actor.id),
     canReadAdmins ? listAdminAccounts() : Promise.resolve([]),
+    getAdminMfaStatus(actor.id),
   ]);
 
   return (
@@ -82,8 +88,15 @@ export default async function PlatformAdminSettingsPage() {
             <dd>Africa/Dar_es_Salaam (stored in UTC)</dd>
             <dt>MFA status</dt>
             <dd>
-              Not enrolled in this version. Role, activation and session changes require password
-              step-up. Authenticator-app MFA needs an approved enrolment design.
+              {mfaStatus.mfaEnabled ? (
+                <>
+                  <span className="pa-badge pa-badge-good">enabled</span> ·{" "}
+                  {mfaStatus.unusedRecoveryCodes} recovery code(s) unused
+                </>
+              ) : (
+                <span className="pa-badge pa-badge-warn">not enabled</span>
+              )}{" "}
+              · <Link href="/platform-admin/settings/mfa">Manage MFA</Link>
             </dd>
           </dl>
         </div>
@@ -246,7 +259,7 @@ export default async function PlatformAdminSettingsPage() {
           <li>Tenant settings, tenant roles, tenant sessions and tenant passwords.</li>
           <li>Pricing, plans, tax, invoices, refunds, compliance and retention settings.</li>
           <li>SMS/payment provider credentials, routing, feature flags and core content.</li>
-          <li>Admin MFA enrolment, password recovery and self-registration are not implemented.</li>
+          <li>Admin password recovery and self-registration are not implemented.</li>
         </ul>
       </div>
     </>

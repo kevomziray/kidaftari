@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { hasAdminPermission, isAdminRole, type AdminPermission } from "@/lib/admin/roles";
 import { writeAdminAudit } from "@/lib/admin/audit";
+import { decryptSecret } from "@/lib/crypto";
+import { generateRecoveryCodes, hashRecoveryCode, verifyTotp } from "@/lib/admin/totp";
 
 export const ADMIN_CONSOLE_COOKIE = "kredoo_platform_admin";
 export const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -40,6 +42,32 @@ export function newAdminSessionToken() {
 
 function identifierHash(email: string) {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+}
+
+/** MFA failures are throttled across challenges so new password logins do not reset the limit. */
+function mfaIdentifierHash(email: string) {
+  return identifierHash(`mfa:${email.trim().toLowerCase()}`);
+}
+
+export async function isAdminMfaRateLimited(email: string): Promise<boolean> {
+  const since = new Date(Date.now() - LOGIN_WINDOW_MS);
+  const failures = await prisma.adminLoginAttempt.count({
+    where: { keyHash: mfaIdentifierHash(email), createdAt: { gte: since } },
+  });
+  return failures >= MAX_LOGIN_FAILURES;
+}
+
+export async function recordAdminMfaFailure(email: string): Promise<void> {
+  await prisma.adminLoginAttempt.create({ data: { keyHash: mfaIdentifierHash(email) } });
+  await prisma.adminLoginAttempt
+    .deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } } })
+    .catch(() => undefined);
+}
+
+export async function clearAdminMfaFailures(email: string): Promise<void> {
+  await prisma.adminLoginAttempt
+    .deleteMany({ where: { keyHash: mfaIdentifierHash(email) } })
+    .catch(() => undefined);
 }
 
 export async function getAdminActor(): Promise<AdminActor | null> {
@@ -221,4 +249,148 @@ export function isAdminSessionCookiePresent(requestCookies: {
   get: (name: string) => { value: string } | undefined;
 }) {
   return Boolean(requestCookies.get(ADMIN_CONSOLE_COOKIE)?.value);
+}
+export const ADMIN_MFA_COOKIE = "kredoo_platform_mfa";
+export const ADMIN_MFA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
+
+export type AdminLoginChallengeView = {
+  id: string;
+  adminId: string;
+  attempts: number;
+  admin: {
+    id: string;
+    email: string;
+    name: string;
+    role: string;
+    active: boolean;
+    mfaEnabled: boolean;
+  };
+};
+
+/** Starts a short-lived second-factor step after a correct password. */
+export async function createAdminLoginChallenge(
+  adminId: string,
+  meta: { ipAddress?: string; userAgent?: string },
+) {
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = hashAdminToken(token);
+  const expiresAt = new Date(Date.now() + ADMIN_MFA_CHALLENGE_TTL_MS);
+  // Only the newest challenge for an admin is usable.
+  await prisma.adminLoginChallenge.updateMany({
+    where: { adminId, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+  await prisma.adminLoginChallenge.create({
+    data: {
+      adminId,
+      tokenHash,
+      expiresAt,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+    },
+  });
+  (await cookies()).set(ADMIN_MFA_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    expires: expiresAt,
+  });
+  return { expiresAt };
+}
+
+export async function getAdminLoginChallenge(): Promise<AdminLoginChallengeView | null> {
+  let token: string | undefined;
+  try {
+    token = (await cookies()).get(ADMIN_MFA_COOKIE)?.value;
+  } catch {
+    return null;
+  }
+  if (!token) return null;
+  try {
+    const challenge = await prisma.adminLoginChallenge.findUnique({
+      where: { tokenHash: hashAdminToken(token) },
+      include: {
+        admin: {
+          select: { id: true, email: true, name: true, role: true, active: true, mfaEnabled: true },
+        },
+      },
+    });
+    if (
+      !challenge ||
+      challenge.usedAt ||
+      challenge.expiresAt <= new Date() ||
+      challenge.attempts >= 5 ||
+      !challenge.admin.active ||
+      !challenge.admin.mfaEnabled ||
+      !isAdminRole(challenge.admin.role)
+    ) {
+      return null;
+    }
+    return {
+      id: challenge.id,
+      adminId: challenge.adminId,
+      attempts: challenge.attempts,
+      admin: challenge.admin,
+    };
+  } catch {
+    console.error("Admin MFA challenge lookup failed");
+    return null;
+  }
+}
+
+export async function clearAdminLoginChallengeCookie() {
+  try {
+    (await cookies()).delete(ADMIN_MFA_COOKIE);
+  } catch {
+    // Best-effort; the stored challenge is also marked used/expired.
+  }
+}
+
+export async function markAdminLoginChallengeUsed(challengeId: string) {
+  await prisma.adminLoginChallenge.updateMany({
+    where: { id: challengeId, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+  await clearAdminLoginChallengeCookie();
+}
+
+export async function verifyAdminTotpForAdmin(
+  adminId: string,
+  code: string,
+  requireEnabled = true,
+): Promise<boolean> {
+  const admin = await prisma.adminUser.findUnique({
+    where: { id: adminId },
+    select: { mfaEnabled: true, mfaSecretEncrypted: true, active: true },
+  });
+  if (!admin?.active) return false;
+  if (requireEnabled && !admin.mfaEnabled) return false;
+  if (!admin.mfaSecretEncrypted) return false;
+  const secret = decryptSecret(admin.mfaSecretEncrypted);
+  return verifyTotp(secret, code.trim());
+}
+
+export async function verifyAdminRecoveryCode(adminId: string, code: string): Promise<boolean> {
+  const hash = hashRecoveryCode(code);
+  const stored = await prisma.adminRecoveryCode.findFirst({
+    where: { adminId, codeHash: hash, usedAt: null },
+    select: { id: true },
+  });
+  if (!stored) return false;
+  const result = await prisma.adminRecoveryCode.updateMany({
+    where: { id: stored.id, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+  return result.count === 1;
+}
+
+/** Generates new recovery codes, replaces old ones, and returns the plaintext once. */
+export async function generateAndStoreAdminRecoveryCodes(adminId: string): Promise<string[]> {
+  const codes = generateRecoveryCodes(10);
+  await prisma.adminRecoveryCode.deleteMany({ where: { adminId } });
+  await prisma.adminRecoveryCode.createMany({
+    data: codes.map((code) => ({ adminId, codeHash: hashRecoveryCode(code) })),
+  });
+  return codes;
 }
