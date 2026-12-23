@@ -4,6 +4,7 @@ import { AdminForbidden } from "@/components/platform-admin/admin-forbidden";
 import {
   AdminActiveForm,
   AdminRoleForm,
+  ChangePasswordForm,
   DeleteSavedViewForm,
   RevokeAdminSessionsForm,
   RevokeOwnSessionsForm,
@@ -99,6 +100,8 @@ export default async function PlatformAdminSettingsPage() {
               · <Link href="/platform-admin/settings/mfa">Manage MFA</Link>
             </dd>
           </dl>
+          <h3 style={{ marginTop: 16 }}>Change password</h3>
+          <ChangePasswordForm />
         </div>
 
         <div className="pa-card">

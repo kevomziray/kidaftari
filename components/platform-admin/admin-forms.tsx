@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import {
+  changeAdminPasswordAction,
   changeAdminRoleAction,
   createAdminNoteAction,
   createSupportRequestAction,
@@ -246,6 +247,50 @@ export function RevokeAdminSessionsForm({ adminId }: { adminId: string }) {
         Revoke sessions
       </button>
       {state.message ? <Feedback state={state} /> : null}
+    </form>
+  );
+}
+export function ChangePasswordForm() {
+  const [state, action] = useActionState(changeAdminPasswordAction, initial);
+  return (
+    <form action={action} className="pa-form">
+      <Feedback state={state} />
+      <label className="pa-field">
+        <span>Current password</span>
+        <input
+          name="currentPassword"
+          type="password"
+          autoComplete="current-password"
+          maxLength={200}
+          required
+        />
+      </label>
+      <label className="pa-field">
+        <span>New password</span>
+        <input
+          name="newPassword"
+          type="password"
+          autoComplete="new-password"
+          minLength={12}
+          maxLength={72}
+          required
+        />
+        <small>At least 12 characters. Other admin sessions will be signed out.</small>
+      </label>
+      <label className="pa-field">
+        <span>Confirm new password</span>
+        <input
+          name="confirmPassword"
+          type="password"
+          autoComplete="new-password"
+          minLength={12}
+          maxLength={72}
+          required
+        />
+      </label>
+      <button type="submit" className="pa-btn pa-btn-primary">
+        Change password
+      </button>
     </form>
   );
 }

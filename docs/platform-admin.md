@@ -22,10 +22,13 @@ tenant auth and the legacy `/admin` console are untouched.
   refund, device revoke, ownership transfer) are not exposed as documented,
   permission-checked domain services. Therefore they are read-only in the new
   console; see the implementation map.
-- Database is used as a shared database with real records. The new migrations
-  were generated but **not applied** in this work (no disposable local/test
-  database is available in this environment). Apply them only after review in a
-  disposable database, then production with explicit approval.
+- Database is used as a shared database with real records. On 2026-12-23, at the
+  owner's request to create the first admin login, both migrations were applied
+  to the configured database after the first migration file was corrected (three
+  captured console-warning lines were removed); the failed attempt was marked
+  rolled back and both migrations then applied successfully. No disposable
+  local/test database was available. Future admin migrations should still be
+  trialled in a disposable database first.
 
 ## Isolation and security model
 
@@ -130,8 +133,10 @@ Roles are defined in `lib/admin/roles.ts`; unknown roles receive no permissions.
   would require grants on core tables (outside this scope). Runtime read-only
   transactions are implemented. Requires separate infrastructure approval.
 - Admin password recovery/self-registration is not implemented (provision via
-  script, reset via `--reset`). MFA enrolment is mandatory for all admin
-  accounts before the console or its APIs can be used.
+  script, reset via `--reset`). Admins can change their own password from Admin
+  settings (current password step-up; other admin sessions are revoked). MFA
+  enrolment is mandatory for all admin accounts before the console or its APIs
+  can be used.
 - CSV/data exports: not implemented.
 
 ## Files added
@@ -144,7 +149,8 @@ Roles are defined in `lib/admin/roles.ts`; unknown roles receive no permissions.
 - `prisma/migrations/20261223160000_platform_admin_mfa/migration.sql` — adds
   only `admin_users.mfaEnabled` / `mfaSecretEncrypted` plus
   `admin_login_challenges` and `admin_recovery_codes` (RLS/revoke included).
-  **Neither migration has been applied to any database in this work.**
+  Both were applied to the configured database on 2026-12-23; see the discovery
+  note about the first failed attempt and file correction.
 - `lib/admin/{roles,auth,audit,data,metrics,format,totp,action-state}.ts`
 - `app/platform-admin/` (login, console routes, server actions, isolated CSS)
 - `components/platform-admin/*`
@@ -218,9 +224,10 @@ check passed, production build passed. A local production server check confirmed
 that an unauthenticated admin request redirects to the admin login, a tenant
 cookie cannot enter the console, the admin API returns 401 without an admin
 session, the login page returns noindex metadata, and the existing landing page,
-tenant login and legacy `/admin` still respond. The migration was not applied,
-so with the current database the admin login fails closed (sign-in unavailable)
-until the migration is reviewed and applied.
+tenant login and legacy `/admin` still respond. Both admin migrations were later
+applied successfully and a Platform Owner (`admin@avast.co.tz`) was provisioned
+with MFA not yet enrolled; first sign-in is forced to MFA setup. Live
+password/auth sign-in was not exercised with a browser in this environment.
 
 ## Open decisions / approvals
 
@@ -229,7 +236,8 @@ until the migration is reviewed and applied.
   Recommended before treating `/platform-admin` as the only admin surface.
 - Approve or reject a dedicated read-only PostgreSQL role and deployment
   credentials for admin projections.
-- Admin password recovery and any export capability still need approval. MFA
-  enrolment is enforced for all admin roles.
+- Admin forgot-password recovery and any export capability still need approval.
+  Self-service password change is available in Admin settings. MFA enrolment is
+  enforced for all admin roles.
 - Decide whether any missing core commands should be designed as documented,
   permission-checked domain services; until then those features remain read-only.

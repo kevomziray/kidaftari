@@ -1,5 +1,6 @@
 "use server";
 
+import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -381,6 +382,59 @@ export async function disableAdminMfaAction(
   }
 }
 
+export async function changeAdminPasswordAction(
+  _: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getAdminActor();
+  if (!actor) return { message: "Your admin session has expired. Sign in again." };
+  if (!actor.mfaEnabled) {
+    return { message: "Set up two-factor authentication before changing your password." };
+  }
+  const currentPassword = String(formData.get("currentPassword") ?? "").slice(0, 200);
+  const newPassword = String(formData.get("newPassword") ?? "");
+  const confirmPassword = String(formData.get("confirmPassword") ?? "");
+  if (!currentPassword) return { message: "Enter your current password." };
+  if (newPassword.length < 12)
+    return { message: "Use at least 12 characters for the new password." };
+  if (new TextEncoder().encode(newPassword).length > 72) {
+    return {
+      message:
+        "Use at most 72 bytes for the new password (fewer for emoji or accented characters).",
+    };
+  }
+  if (newPassword !== confirmPassword) return { message: "The new passwords do not match." };
+  if (newPassword === currentPassword) {
+    return { message: "Choose a different password from your current one." };
+  }
+  try {
+    await assertSameOrigin();
+    if (!(await verifyAdminStepUp(actor, currentPassword))) {
+      await recordStepUpFailure(actor, "change_password");
+      return { message: "Your current password is incorrect." };
+    }
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await prisma.adminUser.update({ where: { id: actor.id }, data: { passwordHash } });
+    const revoked = await revokeOtherAdminSessions(actor);
+    const meta = await adminRequestMeta();
+    await writeAdminAudit({
+      actor,
+      action: "ADMIN_PASSWORD_CHANGED",
+      targetType: "admin_user",
+      targetId: actor.id,
+      after: { otherSessionsRevoked: revoked },
+      ...meta,
+    }).catch(() => undefined);
+    revalidatePath("/platform-admin/settings");
+    return {
+      success: true,
+      message: `Password updated. ${revoked} other session(s) were signed out.`,
+    };
+  } catch {
+    console.error("Admin password change failed");
+    return { message: "The password could not be changed. Try again." };
+  }
+}
 export async function logoutAdminAction() {
   await assertSameOrigin();
   const actor = await getAdminActor();
