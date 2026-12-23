@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
 import { SignInForm } from "@/components/auth/auth-forms";
+import { AUTH_COPY } from "@/lib/public-copy";
+import { getPublicLocale } from "@/lib/public-locale";
 
-export const metadata: Metadata = { title: "Sign in" };
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getPublicLocale();
+  return { title: AUTH_COPY[locale].signIn.title };
+}
 
-export default function SignInPage() {
+export default async function SignInPage() {
+  const locale = await getPublicLocale();
+  const copy = AUTH_COPY[locale];
   return (
     <>
-      <h1>Welcome back</h1>
-      <p>Sign in to see who owes you and what they owe.</p>
-      <SignInForm />
+      <h1>{copy.signIn.heading}</h1>
+      <p>{copy.signIn.subtitle}</p>
+      <SignInForm locale={locale} />
     </>
   );
 }

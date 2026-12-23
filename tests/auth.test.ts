@@ -181,7 +181,27 @@ describe("input and permission boundaries", () => {
         password,
         businessName: "Shop",
       }).success,
+    ).toBe(true);
+    // A registration still needs one contact identifier: phone or legacy identifier.
+    expect(
+      registerSchema.safeParse({
+        name: "A",
+        password,
+        businessName: "Shop",
+      }).success,
     ).toBe(false);
+    // The new phone-first payload is accepted with a normalised number.
+    const phoneFirst = registerSchema.safeParse({
+      name: "A",
+      phone: "0712 345 678",
+      password,
+      businessName: "Shop",
+    });
+    expect(phoneFirst.success).toBe(true);
+    if (phoneFirst.success) {
+      expect(phoneFirst.data.phone).toBe("+255712345678");
+      expect(phoneFirst.data.businessPhone).toBeUndefined();
+    }
   });
   it("grants the requested owner/staff matrix and denies unknown permissions", () => {
     for (const permission of [
@@ -332,6 +352,7 @@ describe("registration and login", () => {
     expect(mocks.db.userSession.create.mock.calls[0][0].data).not.toHaveProperty("token");
   });
   it("handles duplicate and database errors without issuing a session cookie", async () => {
+    mocks.jar.set("kredoo_lang", "en");
     mocks.db.user.create.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError("duplicate", {
         code: "P2002",
@@ -386,6 +407,7 @@ describe("registration and login", () => {
 
 describe("onboarding and staff authorization", () => {
   it("rejects skipped steps and staff submissions", async () => {
+    mocks.jar.set("kredoo_lang", "en");
     const user = signedIn();
     user.business.onboardingCompletedAt = null as never;
     expect(

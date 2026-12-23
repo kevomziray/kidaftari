@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { PLANS } from "@/lib/plans";
 import { BrandWordmark } from "@/components/brand";
+import { planFeatureLines } from "@/lib/pricing-lines";
+import { planParamValue } from "@/lib/plan-param";
+import { PUBLIC_LOCALE_COOKIE, type PublicLocale } from "@/lib/public-copy";
 
-type Lang = "sw" | "en";
+type Lang = PublicLocale;
 
 const copy = {
   sw: {
@@ -69,7 +72,7 @@ const copy = {
       ctaFree: "Anza bure",
       ctaPlan: (name: string) => `Chagua ${name}`,
       annual: (price: string) => `au ${price} kwa mwaka — miezi miwili bure`,
-      note: "SMS za ziada: TZS 25 kila moja, zinauzwa kwa pakiti za 100 au 500. Bei zote kwa TZS. Bei zako na kumbukumbu za wateja hazionekani kwa biashara nyingine.",
+      note: "Kila SMS (vikumbusho na risiti) inatumia kredit moja ya SMS. SMS za ziada: TZS 25 kila moja, zinauzwa kwa pakiti za 100 au 500. Bei zote kwa TZS. Bei zako na kumbukumbu za wateja hazionekani kwa biashara nyingine.",
     },
     cta: {
       eyebrow: "TAYARI UKO TAYARI?",
@@ -134,7 +137,7 @@ const copy = {
       ctaFree: "Start free",
       ctaPlan: (name: string) => `Choose ${name}`,
       annual: (price: string) => `or ${price} a year — two months free`,
-      note: "Extra SMS: TZS 25 each, sold in bundles of 100 or 500. Prices in TZS. Your prices and customer records are never visible to any other business.",
+      note: "Every SMS (reminders and receipts) uses one SMS credit. Extra SMS: TZS 25 each, sold in bundles of 100 or 500. Prices in TZS. Your prices and customer records are never visible to any other business.",
     },
     cta: {
       eyebrow: "READY WHEN YOU ARE",
@@ -154,20 +157,34 @@ function tzs(value: number) {
   return `TZS ${value.toLocaleString("en-TZ")}`;
 }
 
-export function LandingPage() {
-  const [lang, setLang] = useState<Lang>("sw");
+export function LandingPage({ initialLang }: { initialLang: Lang }) {
+  const router = useRouter();
+  const [lang, setLang] = useState<Lang>(initialLang);
   const t = copy[lang];
 
-  // Swahili is the default; a visitor's earlier choice is remembered.
+  // One-time migration of the old localStorage-only preference into the cookie
+  // the server reads, so later visits and auth pages stay in step.
   useEffect(() => {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved === "en" || saved === "sw") setLang(saved);
+    const hasCookie = document.cookie
+      .split("; ")
+      .some((entry) => entry.startsWith(`${PUBLIC_LOCALE_COOKIE}=`));
+    if (!hasCookie && (saved === "en" || saved === "sw") && saved !== lang) {
+      setLang(saved);
+      document.documentElement.lang = saved;
+      document.cookie = `${PUBLIC_LOCALE_COOKIE}=${saved}; path=/; max-age=31536000; samesite=lax`;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    document.documentElement.lang = lang;
-    window.localStorage.setItem(STORAGE_KEY, lang);
-  }, [lang]);
+  function switchLanguage() {
+    const next: Lang = lang === "sw" ? "en" : "sw";
+    setLang(next);
+    document.documentElement.lang = next;
+    window.localStorage.setItem(STORAGE_KEY, next);
+    document.cookie = `${PUBLIC_LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+    router.refresh();
+  }
 
   return (
     <main className="landing-page">
@@ -179,7 +196,7 @@ export function LandingPage() {
           <button
             type="button"
             className="landing-lang"
-            onClick={() => setLang(lang === "sw" ? "en" : "sw")}
+            onClick={switchLanguage}
             aria-label={t.switchAria}
           >
             {t.switchLabel}
@@ -187,10 +204,10 @@ export function LandingPage() {
           <Link className="landing-login" href="#pricing">
             {t.nav.pricing}
           </Link>
-          <Link className="landing-login" href="/login">
+          <Link className="landing-login" href="/login" prefetch={false}>
             {t.nav.signIn}
           </Link>
-          <Link className="btn-primary" href="/register">
+          <Link className="btn-primary" href="/register" prefetch={false}>
             {t.nav.start}
           </Link>
         </div>
@@ -204,7 +221,7 @@ export function LandingPage() {
           </h1>
           <p className="hero-description">{t.hero.description}</p>
           <div className="hero-actions">
-            <Link className="btn-primary hero-primary" href="/register">
+            <Link className="btn-primary hero-primary" href="/register" prefetch={false}>
               {t.hero.primary} <span aria-hidden="true">→</span>
             </Link>
             <Link className="btn-secondary hero-secondary" href="#how-it-works">
@@ -286,15 +303,14 @@ export function LandingPage() {
                 <p className="pricing-annual">{t.pricing.annual(tzs(plan.priceAnnualTzs))}</p>
               ) : null}
               <ul>
-                <li>{t.pricing.customers(plan.customerLimit)}</li>\n{" "}
-                <li>{t.pricing.users(plan.staffLimit)}</li>
-                <li>{t.pricing.sms(plan.smsIncluded)}</li>
-                <li>{t.pricing.featureOne}</li>
-                <li>{t.pricing.featureTwo}</li>
+                {planFeatureLines(t, plan.id).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
               </ul>
               <Link
                 className={plan.id === "STARTER" ? "btn-primary" : "btn-secondary"}
-                href="/register"
+                href={`/register?plan=${planParamValue(plan.id)}`}
+                prefetch={false}
               >
                 {plan.priceTzs === 0 ? t.pricing.ctaFree : t.pricing.ctaPlan(plan.name)}
               </Link>
@@ -310,7 +326,7 @@ export function LandingPage() {
           <h2>{t.cta.title}</h2>
           <p>{t.cta.body}</p>
         </div>
-        <Link className="btn-primary" href="/register">
+        <Link className="btn-primary" href="/register" prefetch={false}>
           {t.cta.button} <span aria-hidden="true">→</span>
         </Link>
       </section>
@@ -322,7 +338,6 @@ export function LandingPage() {
         <p>{t.footer.tagline}</p>
         <span>© {new Date().getFullYear()} KREDOO</span>
       </footer>
-      <InstallPrompt />
     </main>
   );
 }

@@ -8,22 +8,25 @@ import { requireActor } from "@/lib/tenant";
 import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/lib/audit";
 import { onboardingSchema } from "@/lib/auth-validation";
-import { invalidState, type ActionState } from "@/lib/validation";
+import { ONBOARDING_COPY } from "@/lib/public-copy";
+import { getPublicLocale } from "@/lib/public-locale";
+import { publicInvalidState } from "@/lib/public-validation";
+import type { ActionState } from "@/lib/validation";
 
 export async function saveOnboardingStepAction(
   _: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   await assertSameOrigin();
+  const locale = await getPublicLocale();
+  const copy = ONBOARDING_COPY[locale];
   const actor = await requireActor({ allowIncomplete: true });
-  if (actor.user.role !== "OWNER")
-    return { message: "Only the business owner can complete setup." };
+  if (actor.user.role !== "OWNER") return { message: copy.messages.ownerOnly };
   if (actor.business.onboardingCompletedAt) redirect("/dashboard");
   const parsed = onboardingSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return invalidState(parsed.error);
+  if (!parsed.success) return publicInvalidState(parsed.error, locale);
   const step = Number(parsed.data.step);
-  if (step > actor.business.onboardingStep)
-    return { message: "Please complete the earlier steps first." };
+  if (step > actor.business.onboardingStep) return { message: copy.messages.earlierSteps };
   const data: Prisma.BusinessUpdateManyMutationInput = {};
   switch (parsed.data.step) {
     case "1":
@@ -72,7 +75,7 @@ export async function saveOnboardingStepAction(
         );
     });
   } catch {
-    return { message: "We could not save this step. Refresh the page and try again." };
+    return { message: copy.messages.couldNotSave };
   }
   revalidatePath("/onboarding");
   revalidatePath("/dashboard");

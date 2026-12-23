@@ -47,13 +47,37 @@ export const passwordSchema = z
     "Use at most 72 bytes (fewer for emoji or accented characters).",
   );
 
-export const registerSchema = z.object({
-  name: z.string().trim().min(1, "Your full name is required.").max(160),
-  identifier: identifierSchema,
-  password: passwordSchema,
-  businessName: z.string().trim().min(1, "Business name is required.").max(160),
-  businessPhone: phoneSchema,
-});
+export const registerSchema = z
+  .object({
+    name: z.string().trim().min(1, "Your full name is required.").max(160),
+    /** Legacy identifier field: still accepted for existing clients and email sign-up. */
+    identifier: identifierSchema.optional(),
+    /** Single primary mobile number used for new registrations. */
+    phone: phoneSchema.optional(),
+    password: passwordSchema,
+    businessName: z.string().trim().min(1, "Business name is required.").max(160),
+    /** Optional secondary business phone; defaults to the primary number. */
+    businessPhone: phoneSchema.optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.identifier && !value.phone) {
+      ctx.addIssue({ code: "custom", path: ["phone"], message: "Enter your phone number." });
+    }
+  });
+
+/**
+ * Works out the account identifier and business phone from either the new
+ * phone-first payload or the legacy identifier payload.
+ */
+export function resolveRegistrationContact(input: {
+  identifier?: { email: string | null; phone: string | null };
+  phone?: string;
+  businessPhone?: string;
+}) {
+  const identifier = input.identifier ?? (input.phone ? { email: null, phone: input.phone } : null);
+  if (!identifier || (!identifier.email && !identifier.phone)) return null;
+  return { identifier, businessPhone: input.businessPhone ?? identifier.phone ?? null };
+}
 
 export const signInSchema = z.object({
   identifier: identifierSchema,

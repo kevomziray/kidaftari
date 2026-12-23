@@ -3,7 +3,6 @@ import { signOutAction } from "@/app/actions/auth";
 import { t } from "@/lib/i18n";
 import type { Locale, UserRole } from "@prisma/client";
 import { BrandChip, BrandWordmark } from "@/components/brand";
-import { InstallPrompt } from "@/components/pwa/install-prompt";
 
 const nav = [
   { href: "/dashboard", icon: "⌂", key: "dashboard" as const },
@@ -96,7 +95,6 @@ export function AppShell({
         </header>
         {children}
       </main>
-      <InstallPrompt />
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {mobileNav.map((item) => (
           <Link key={item.href} href={item.href}>

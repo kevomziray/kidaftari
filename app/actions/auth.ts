@@ -12,23 +12,35 @@ import { checkAuthRateLimit, consumeAuthLimit } from "@/lib/auth-rate-limit";
 import { newSession, SESSION_MAX_PER_USER } from "@/lib/session-token";
 import { requestDevice } from "@/lib/device";
 import { notifyOwnerOfNewDevice } from "@/lib/security-notifications";
-import { registerSchema, signInSchema } from "@/lib/auth-validation";
+import { registerSchema, resolveRegistrationContact, signInSchema } from "@/lib/auth-validation";
 import { track } from "@/lib/analytics";
 import { attributeKredooSignup } from "@/lib/referrals/kredoo";
-import { invalidState, type ActionState } from "@/lib/validation";
+import { AUTH_COPY } from "@/lib/public-copy";
+import { getPublicLocale } from "@/lib/public-locale";
+import { publicInvalidState } from "@/lib/public-validation";
+import type { ActionState } from "@/lib/validation";
 
 // Unknown accounts still perform the same password work as known accounts.
 const DUMMY_HASH = bcrypt.hashSync("dummy-account-timing-check", 12);
 
 export async function registerAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const locale = await getPublicLocale();
+  const copy = AUTH_COPY[locale];
   try {
     await assertSameOrigin();
     const parsed = registerSchema.safeParse(Object.fromEntries(formData));
-    if (!parsed.success) return invalidState(parsed.error);
-    const { identifier, password, ...profile } = parsed.data;
+    if (!parsed.success) return publicInvalidState(parsed.error, locale);
+    const contact = resolveRegistrationContact(parsed.data);
+    if (!contact) {
+      return {
+        message: copy.messages.genericError,
+        errors: { phone: [copy.messages.incorrectCredentials] },
+      };
+    }
+    const { identifier, businessPhone } = contact;
+    const { password, ...profile } = parsed.data;
     const limit = await checkAuthRateLimit("register", identifier.email ?? identifier.phone!);
-    if (!limit.allowed)
-      return { message: `Too many attempts. Try again in ${limit.retryAfterSeconds} seconds.` };
+    if (!limit.allowed) return { message: copy.messages.tooManyAttempts(limit.retryAfterSeconds) };
     const passwordHash = await bcrypt.hash(password, 12);
     const { token, ...sessionData } = newSession();
     const device = await requestDevice();
@@ -38,7 +50,7 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
       const business = await tx.business.create({
         data: {
           businessName: profile.businessName,
-          businessPhone: profile.businessPhone,
+          businessPhone,
           remindersEnabled: false,
           sendPaymentConfirmations: false,
         },
@@ -87,30 +99,26 @@ export async function registerAction(_: ActionState, formData: FormData): Promis
     await setSessionCookie(token, sessionData.expiresAt);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return {
-        message:
-          "Unable to register with these details. Try signing in or use a different phone or email.",
-      };
+      return { message: AUTH_COPY[locale].messages.registerDuplicate };
     }
     // Never expose database errors, credentials, form data or password hashes.
-    return {
-      message:
-        "We could not create your account. Refresh the page and try again. If you already registered, sign in.",
-    };
+    return { message: AUTH_COPY[locale].messages.registerFailed };
   }
   redirect("/onboarding");
 }
 
 export async function signInAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const locale = await getPublicLocale();
+  const copy = AUTH_COPY[locale];
   let destination = "/dashboard";
   try {
     await assertSameOrigin();
     const parsed = signInSchema.safeParse(Object.fromEntries(formData));
-    if (!parsed.success) return invalidState(parsed.error);
+    if (!parsed.success) return publicInvalidState(parsed.error, locale);
     const { identifier, password } = parsed.data;
     const limit = await checkAuthRateLimit("signin", identifier.email ?? identifier.phone!);
     if (!limit.allowed)
-      return { message: `Too many attempts. Please wait ${limit.retryAfterSeconds} seconds.` };
+      return { message: copy.messages.tooManyPleaseWait(limit.retryAfterSeconds) };
     const user = await prisma.user.findFirst({
       where: {
         ...(identifier.email ? { email: identifier.email } : { phone: identifier.phone }),
@@ -123,11 +131,11 @@ export async function signInAction(_: ActionState, formData: FormData): Promise<
       const accountLimit = await consumeAuthLimit(`signin:user:${user.id}`, 10, 15 * 60);
       if (!accountLimit.allowed)
         return {
-          message: `Too many attempts. Please wait ${accountLimit.retryAfterSeconds} seconds.`,
+          message: copy.messages.tooManyPleaseWait(accountLimit.retryAfterSeconds),
         };
     }
     const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-    if (!user || !valid) return { message: "Phone/email or password is incorrect." };
+    if (!user || !valid) return { message: copy.messages.incorrectCredentials };
     const { token, ...sessionData } = newSession();
     const device = await requestDevice();
     let signedInFromNewDevice = false;
@@ -183,8 +191,9 @@ export async function signInAction(_: ActionState, formData: FormData): Promise<
     // surface as "temporarily unavailable", which hid configuration mistakes.
     console.error("Sign-in failed", error);
     const message = error instanceof Error ? error.message : "";
-    if (message.toLowerCase().includes("blocked")) return { message };
-    return { message: "Sign-in is temporarily unavailable. Refresh the page and try again." };
+    if (message.toLowerCase().includes("blocked") || message.toLowerCase().includes("untrusted"))
+      return { message: copy.messages.formBlocked };
+    return { message: copy.messages.signInUnavailable };
   }
   redirect(destination);
 }

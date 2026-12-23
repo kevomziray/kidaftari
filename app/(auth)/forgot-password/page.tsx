@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
 import { RequestResetForm } from "@/components/auth/reset-forms";
+import { AUTH_COPY } from "@/lib/public-copy";
+import { getPublicLocale } from "@/lib/public-locale";
 
-export const metadata: Metadata = { title: "Forgot password" };
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getPublicLocale();
+  return { title: AUTH_COPY[locale].forgot.title };
+}
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage() {
+  const locale = await getPublicLocale();
+  const copy = AUTH_COPY[locale];
   return (
     <>
-      <h1>Reset your password</h1>
-      <p>Enter the phone number on your account and we will text you a six-digit code.</p>
-      <RequestResetForm />
+      <h1>{copy.forgot.heading}</h1>
+      <p>{copy.forgot.subtitle}</p>
+      <RequestResetForm locale={locale} />
     </>
   );
 }

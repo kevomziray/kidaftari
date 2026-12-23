@@ -4,22 +4,16 @@ import { useActionState } from "react";
 import { saveOnboardingStepAction } from "@/app/actions/onboarding";
 import { ActionMessage, FieldError } from "@/components/ui/action-message";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
+import { ONBOARDING_COPY, type PublicLocale } from "@/lib/public-copy";
 import type { ActionState } from "@/lib/validation";
-
-const titles = [
-  "",
-  "What is your business called?",
-  "Your business phone",
-  "Where is your business?",
-  "Your preferred language",
-  "Payment reminders",
-];
 
 export function OnboardingForm({
   step,
+  locale,
   business,
 }: {
   step: number;
+  locale: PublicLocale;
   business: {
     businessName: string;
     businessPhone: string;
@@ -28,17 +22,26 @@ export function OnboardingForm({
     remindersEnabled: boolean;
   };
 }) {
+  const copy = ONBOARDING_COPY[locale];
   const [state, action] = useActionState(saveOnboardingStepAction, {} as ActionState);
+  const titleByStep = [
+    "",
+    copy.titles.name,
+    copy.titles.phone,
+    copy.titles.address,
+    copy.titles.language,
+    copy.titles.reminders,
+  ];
   return (
     <>
-      <h1>{titles[step]}</h1>
-      <p>Your progress is saved each time you continue.</p>
+      <h1>{titleByStep[step]}</h1>
+      <p>{copy.savedNote}</p>
       <form action={action} className="auth-form">
         <input type="hidden" name="step" value={step} />
         <ActionMessage state={state} />
         {step === 1 && (
           <label className="field">
-            <span>Business name</span>
+            <span>{copy.labels.name}</span>
             <input
               name="businessName"
               defaultValue={business.businessName}
@@ -52,10 +55,11 @@ export function OnboardingForm({
         )}
         {step === 2 && (
           <label className="field">
-            <span>Business phone</span>
+            <span>{copy.labels.phone}</span>
             <input
               name="businessPhone"
               type="tel"
+              inputMode="tel"
               defaultValue={business.businessPhone}
               maxLength={32}
               autoComplete="tel"
@@ -67,11 +71,11 @@ export function OnboardingForm({
         )}
         {step === 3 && (
           <label className="field">
-            <span>Business location</span>
+            <span>{copy.labels.address}</span>
             <input
               name="address"
               defaultValue={business.address}
-              placeholder="e.g. Kariakoo, Dar es Salaam"
+              placeholder={copy.addressPlaceholder}
               maxLength={1000}
               autoComplete="street-address"
               required
@@ -82,7 +86,7 @@ export function OnboardingForm({
         )}
         {step === 4 && (
           <label className="field">
-            <span>Preferred language for customer messages</span>
+            <span>{copy.labels.language}</span>
             <select name="language" defaultValue={business.language}>
               <option value="EN">English</option>
               <option value="SW">Kiswahili</option>
@@ -92,19 +96,17 @@ export function OnboardingForm({
         )}
         {step === 5 && (
           <label className="field">
-            <span>Default reminder preference</span>
+            <span>{copy.labels.reminders}</span>
             <select name="remindersEnabled" defaultValue={String(business.remindersEnabled)}>
-              <option value="false">Off — I will remind customers myself</option>
-              <option value="true">On — schedule payment reminders</option>
+              <option value="false">{copy.reminderOff}</option>
+              <option value="true">{copy.reminderOn}</option>
             </select>
-            <small>
-              You can change this in Settings. SMS delivery needs a configured provider.
-            </small>
+            <small>{copy.reminderHint}</small>
             <FieldError state={state} name="remindersEnabled" />
           </label>
         )}
-        <FormSubmitButton pendingLabel="Saving…" className="w-full">
-          {step === 5 ? "Finish setup" : "Save and continue"}
+        <FormSubmitButton pendingLabel={copy.pending} className="w-full">
+          {step === 5 ? copy.finish : copy.save}
         </FormSubmitButton>
       </form>
     </>

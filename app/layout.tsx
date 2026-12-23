@@ -2,8 +2,10 @@ import type { Metadata, Viewport } from "next";
 import "@/app/globals.css";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { ToastProvider } from "@/components/ui/toast";
+import { getPublicLocale } from "@/lib/public-locale";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://kredoo.avast.co.tz"),
   title: { default: "KREDOO", template: "%s | KREDOO" },
   description: "Daftari la deni la kidijitali kwa biashara za Tanzania.",
   applicationName: "KREDOO",
@@ -31,9 +33,10 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getPublicLocale();
   return (
-    <html lang="en">
+    <html lang={locale}>
       <body>
         <ToastProvider>{children}</ToastProvider>
         <ServiceWorkerRegister />

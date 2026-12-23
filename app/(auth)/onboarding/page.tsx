@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { requireActor } from "@/lib/tenant";
 import { OnboardingForm } from "@/components/auth/onboarding-form";
 import { signOutAction } from "@/app/actions/auth";
+import { ONBOARDING_COPY } from "@/lib/public-copy";
+import { getPublicLocale } from "@/lib/public-locale";
 
 export const dynamic = "force-dynamic";
 
@@ -11,30 +13,36 @@ export default async function OnboardingPage({
 }: {
   searchParams: Promise<{ step?: string }>;
 }) {
-  const actor = await requireActor({ allowIncomplete: true });
+  const [actor, locale, params] = await Promise.all([
+    requireActor({ allowIncomplete: true }),
+    getPublicLocale(),
+    searchParams,
+  ]);
+  const copy = ONBOARDING_COPY[locale];
   if (actor.business.onboardingCompletedAt) redirect("/dashboard");
   if (actor.user.role !== "OWNER")
     return (
       <>
-        <h1>Your business is being set up</h1>
-        <p>Ask the owner to finish business setup before you start.</p>
+        <h1>{copy.staffHeading}</h1>
+        <p>{copy.staffBody}</p>
         <form action={signOutAction}>
-          <button className="btn-secondary">Sign out</button>
+          <button className="btn-secondary">{copy.signOut}</button>
         </form>
       </>
     );
-  const requested = Number((await searchParams).step);
+  const requested = Number(params.step);
   const step =
     Number.isInteger(requested) && requested >= 1 && requested <= actor.business.onboardingStep
       ? requested
       : actor.business.onboardingStep;
   return (
     <>
-      <p className="eyebrow">Step {step} of 5</p>
-      <progress value={step} max={5} aria-label="Business setup progress" className="w-full" />
+      <p className="eyebrow">{copy.stepOf(step)}</p>
+      <progress value={step} max={5} aria-label={copy.progressAria} className="w-full" />
       <OnboardingForm
         key={step}
         step={step}
+        locale={locale}
         business={{
           businessName: actor.business.businessName,
           businessPhone: actor.business.businessPhone ?? "",
@@ -44,9 +52,15 @@ export default async function OnboardingPage({
         }}
       />
       <div className="mt-6 flex items-center justify-between">
-        {step > 1 ? <Link href={`/onboarding?step=${step - 1}`}>← Back</Link> : <span />}
+        {step > 1 ? (
+          <Link href={`/onboarding?step=${step - 1}`} prefetch={false}>
+            ← {copy.back}
+          </Link>
+        ) : (
+          <span />
+        )}
         <form action={signOutAction}>
-          <button className="text-button">Sign out</button>
+          <button className="text-button">{copy.signOut}</button>
         </form>
       </div>
     </>

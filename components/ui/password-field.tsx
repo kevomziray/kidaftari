@@ -14,6 +14,8 @@ export function PasswordField({
   minLength,
   maxLength,
   required = true,
+  showLabel = "Show password",
+  hideLabel = "Hide password",
   children,
 }: {
   label: string;
@@ -23,6 +25,8 @@ export function PasswordField({
   minLength?: number;
   maxLength?: number;
   required?: boolean;
+  showLabel?: string;
+  hideLabel?: string;
   children?: ReactNode;
 }) {
   const [visible, setVisible] = useState(false);
@@ -46,9 +50,9 @@ export function PasswordField({
           type="button"
           className="password-toggle"
           onClick={() => setVisible((current) => !current)}
-          aria-label={visible ? "Hide password" : "Show password"}
+          aria-label={visible ? hideLabel : showLabel}
           aria-pressed={visible}
-          title={visible ? "Hide password" : "Show password"}
+          title={visible ? hideLabel : showLabel}
         >
           {visible ? (
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
