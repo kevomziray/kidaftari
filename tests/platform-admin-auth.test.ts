@@ -71,6 +71,7 @@ import {
   newAdminSessionToken,
   recordAdminLoginFailure,
   recordAdminMfaFailure,
+  requireAdminPage,
   verifyAdminRecoveryCode,
   verifyAdminStepUp,
 } from "@/lib/admin/auth";
@@ -110,6 +111,7 @@ describe("isolated admin authentication", () => {
         name: "Support",
         role: "SUPPORT_AGENT",
         active: true,
+        mfaEnabled: true,
       },
     });
     const actor = await getAdminActor();
@@ -190,6 +192,7 @@ describe("isolated admin authentication", () => {
       role: "PLATFORM_OWNER",
       sessionId: "session-1",
       timezone: "Africa/Dar_es_Salaam",
+      mfaEnabled: true,
     };
     expect(await verifyAdminStepUp(actor, "correct-step-up-password")).toBe(true);
     expect(await verifyAdminStepUp(actor, "wrong")).toBe(false);
@@ -289,5 +292,26 @@ describe("admin MFA throttling", () => {
       expect(hash).not.toContain("owner");
       expect(hash).toMatch(/^[0-9a-f]{64}$/);
     }
+  });
+});
+describe("enforced MFA", () => {
+  it("redirects an admin without MFA to forced MFA setup", async () => {
+    mocks.jar.set(ADMIN_CONSOLE_COOKIE, "admin-token");
+    mocks.adminSession.findUnique.mockResolvedValue({
+      id: "session-1",
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      admin: {
+        id: "admin-1",
+        email: "support@example.test",
+        name: "Support",
+        role: "SUPPORT_AGENT",
+        active: true,
+        mfaEnabled: false,
+      },
+    });
+    await expect(requireAdminPage("businesses:read")).rejects.toThrow(
+      "REDIRECT:/platform-admin/mfa",
+    );
   });
 });

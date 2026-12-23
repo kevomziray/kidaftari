@@ -51,6 +51,9 @@ async function guard(permission: AdminPermission): Promise<ActionGuard> {
   if (!actor) {
     return { ok: false, state: { message: "Your admin session has expired. Sign in again." } };
   }
+  if (!actor.mfaEnabled) {
+    return { ok: false, state: { message: "Set up two-factor authentication before continuing." } };
+  }
   if (!hasAdminPermission(actor.role, permission)) {
     const meta = await adminRequestMeta();
     await writeAdminAudit({
@@ -134,6 +137,7 @@ export async function loginAdminAction(_: ActionState, formData: FormData): Prom
         action: "ADMIN_LOGIN_SUCCEEDED",
         ...meta,
       }).catch(() => undefined);
+      destination = "/platform-admin/mfa";
     }
   } catch {
     console.error("Admin sign-in failed");

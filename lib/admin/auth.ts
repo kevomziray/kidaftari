@@ -25,6 +25,7 @@ export type AdminActor = {
   role: string;
   sessionId: string;
   timezone: string;
+  mfaEnabled: boolean;
 };
 
 export function hashAdminToken(token: string) {
@@ -82,7 +83,16 @@ export async function getAdminActor(): Promise<AdminActor | null> {
     const session = await prisma.adminSession.findUnique({
       where: { tokenHash: hashAdminToken(token) },
       include: {
-        admin: { select: { id: true, email: true, name: true, role: true, active: true } },
+        admin: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            active: true,
+            mfaEnabled: true,
+          },
+        },
       },
     });
     const now = new Date();
@@ -106,6 +116,7 @@ export async function getAdminActor(): Promise<AdminActor | null> {
       role: session.admin.role,
       sessionId: session.id,
       timezone: "Africa/Dar_es_Salaam",
+      mfaEnabled: session.admin.mfaEnabled,
     };
   } catch {
     // A missing admin schema (migration not applied) must fail closed, not 500.
@@ -117,6 +128,7 @@ export async function getAdminActor(): Promise<AdminActor | null> {
 export async function requireAdminPage(permission?: AdminPermission) {
   const actor = await getAdminActor();
   if (!actor) redirect("/platform-admin/login");
+  if (!actor.mfaEnabled) redirect("/platform-admin/mfa");
   if (permission && !hasAdminPermission(actor.role, permission)) {
     await recordAdminAccessDenied(actor, permission);
     return { actor, allowed: false as const };

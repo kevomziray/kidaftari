@@ -11,6 +11,9 @@ export async function GET(request: Request) {
   if (!actor) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
   }
+  if (!actor.mfaEnabled) {
+    return NextResponse.json({ error: "mfa_required" }, { status: 403, headers: NO_STORE });
+  }
   if (!hasAdminPermission(actor.role, "audit:read")) {
     await recordAdminAccessDenied(actor, "audit:read");
     return NextResponse.json({ error: "forbidden" }, { status: 403, headers: NO_STORE });

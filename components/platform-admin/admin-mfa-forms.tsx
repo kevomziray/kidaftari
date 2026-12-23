@@ -62,11 +62,15 @@ export function MfaManager({
   pendingSecret,
   otpauthUri,
   unusedRecoveryCodes,
+  nextHref,
+  nextLabel,
 }: {
   mfaEnabled: boolean;
   pendingSecret: string | null;
   otpauthUri: string | null;
   unusedRecoveryCodes: number;
+  nextHref?: string;
+  nextLabel?: string;
 }) {
   const [startState, startAction] = useActionState(
     startAdminMfaSetupAction,
@@ -104,7 +108,10 @@ export function MfaManager({
           ))}
         </ul>
         <p className="pa-muted" style={{ marginTop: 12 }}>
-          MFA is now enabled. <Link href="/platform-admin/settings">Back to admin settings</Link>
+          MFA is now enabled.{" "}
+          <Link href={nextHref ?? "/platform-admin/settings"}>
+            {nextLabel ?? "Back to admin settings"}
+          </Link>
         </p>
       </div>
     );

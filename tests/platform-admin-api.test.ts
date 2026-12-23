@@ -30,6 +30,7 @@ function actor(role: string) {
     role,
     sessionId: "session-1",
     timezone: "Africa/Dar_es_Salaam",
+    mfaEnabled: true,
   };
 }
 
@@ -53,6 +54,16 @@ describe("admin API authorization", () => {
     );
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ error: "unauthorized" });
+    expect(mocks.listBusinessDirectory).not.toHaveBeenCalled();
+  });
+
+  it("requires enrolled MFA for admin APIs", async () => {
+    mocks.getAdminActor.mockResolvedValue({ ...actor("FINANCE_ADMIN"), mfaEnabled: false });
+    const response = await getBusinesses(
+      new Request("http://localhost:3000/api/platform-admin/businesses"),
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "mfa_required" });
     expect(mocks.listBusinessDirectory).not.toHaveBeenCalled();
   });
 

@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Sign in" };
 
 export default async function PlatformAdminLoginPage() {
   const actor = await getAdminActor();
-  if (actor) redirect("/platform-admin");
+  if (actor) redirect(actor.mfaEnabled ? "/platform-admin" : "/platform-admin/mfa");
   return (
     <main className="pa-login-page">
       <section className="pa-login-card">

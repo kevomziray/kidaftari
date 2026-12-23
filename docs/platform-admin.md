@@ -52,7 +52,11 @@ tenant auth and the legacy `/admin` console are untouched.
   recovery codes are generated once and stored only as SHA-256 hashes. MFA
   failures are throttled across challenges (5 per 15 minutes), independent of
   password failures. MFA is enrolled/disabled in Admin settings with password
-  step-up.
+  step-up. MFA is mandatory: an admin without an enrolled authenticator is
+  limited to `/platform-admin/mfa`; console pages redirect there, while admin
+  APIs return 403 `mfa_required` and guarded server actions refuse the operation
+  until enrolment completes. A password-only first login goes directly to the
+  forced setup page.
 - CSRF: server actions call the existing `assertSameOrigin()` checks. No broad
   CORS headers. No raw SQL console, database browser or generic editor.
 - RBAC is enforced server-side in pages, server actions and API handlers.
@@ -126,8 +130,8 @@ Roles are defined in `lib/admin/roles.ts`; unknown roles receive no permissions.
   would require grants on core tables (outside this scope). Runtime read-only
   transactions are implemented. Requires separate infrastructure approval.
 - Admin password recovery/self-registration is not implemented (provision via
-  script, reset via `--reset`). MFA is available but optional per admin account;
-  deciding whether to enforce enrolment for every role is a product decision.
+  script, reset via `--reset`). MFA enrolment is mandatory for all admin
+  accounts before the console or its APIs can be used.
 - CSV/data exports: not implemented.
 
 ## Files added
@@ -178,10 +182,12 @@ were changed.
    variable is read only by the provisioning command. MFA encryption uses the
    existing `AUTH_SECRET`; changing `AUTH_SECRET` invalidates enrolled TOTP
    secrets (admins must re-enrol MFA).
-5. After the first sign-in, open **Admin settings → Manage MFA**, add the
-   account to an authenticator app (manual secret entry), confirm a 6-digit
-   code, and store the ten recovery codes offline. Repeat for every admin
-   account. Enrolment is optional per account in this version.
+5. After the first sign-in, the console sends you to `/platform-admin/mfa`; no
+   other console page, admin action or admin API is available until MFA is
+   active. Add the account to an authenticator app (manual secret entry),
+   confirm a 6-digit code with your password, and store the ten recovery codes
+   offline. Repeat for every admin account. After enrolment, future sign-ins
+   require the password plus a TOTP or recovery code.
 6. The migrations must be applied before sign-in works. Without the tables the
    console fails closed (login reports unavailable; no tenant access).
 
@@ -207,7 +213,7 @@ made. Database integration verification (migration application, read-only
 role/transaction against real PostgreSQL) was not possible in this environment
 and remains a deployment step.
 
-Verified on 2026-12-23: 27 test files / 196 tests passed, lint 0 errors, type
+Verified on 2026-12-23: 27 test files / 198 tests passed, lint 0 errors, type
 check passed, production build passed. A local production server check confirmed
 that an unauthenticated admin request redirects to the admin login, a tenant
 cookie cannot enter the console, the admin API returns 401 without an admin
@@ -223,7 +229,7 @@ until the migration is reviewed and applied.
   Recommended before treating `/platform-admin` as the only admin surface.
 - Approve or reject a dedicated read-only PostgreSQL role and deployment
   credentials for admin projections.
-- Decide whether MFA enrolment must be mandatory for all admin roles; admin
-  password recovery and any export capability still need approval.
+- Admin password recovery and any export capability still need approval. MFA
+  enrolment is enforced for all admin roles.
 - Decide whether any missing core commands should be designed as documented,
   permission-checked domain services; until then those features remain read-only.
