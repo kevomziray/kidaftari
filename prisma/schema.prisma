@@ -1019,4 +1019,137 @@ model LegacySmsMessage {
   @@index([ledgerEntryId])
   @@map("SmsMessage")
 }
+// -----------------------------------------------------------------------------
+// Isolated platform-admin console (KREDOO /platform-admin)
+// These tables are owned by the admin console only. They never reference core
+// tenant records with foreign keys; business/user IDs are stored as values.
+// Created by migration 20261223150000_platform_admin_console.
+// -----------------------------------------------------------------------------
 
+model AdminUser {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique @db.VarChar(320)
+  name         String    @db.VarChar(160)
+  role         String    @db.VarChar(40)
+  passwordHash String    @db.VarChar(255)
+  active       Boolean   @default(true)
+  timezone     String    @default("Africa/Dar_es_Salaam") @db.VarChar(64)
+  createdAt    DateTime  @default(now())
+  lastLoginAt  DateTime?
+
+  sessions        AdminSession[]
+  auditLogs       AdminAuditLog[]
+  notes           AdminNote[]
+  supportRequests AdminSupportRequest[]            @relation("SupportRequester")
+  reviewedSupport AdminSupportRequest[]            @relation("SupportReviewer")
+  savedViews      AdminSavedView[]
+
+  @@index([role])
+  @@map("admin_users")
+}
+
+model AdminSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  adminId    String    @db.Uuid
+  tokenHash  String    @unique @db.VarChar(255)
+  expiresAt  DateTime
+  lastSeenAt DateTime?
+  revokedAt  DateTime?
+  ipAddress  String?   @db.VarChar(64)
+  userAgent  String?   @db.VarChar(512)
+  createdAt  DateTime  @default(now())
+
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, expiresAt])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+/// Append-only. The migration adds triggers that reject UPDATE, DELETE and
+/// TRUNCATE on this table. Never store secrets, tokens or debtor details here.
+model AdminAuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  actorId       String?  @db.Uuid
+  actorEmail    String?  @db.VarChar(320)
+  actorRole     String?  @db.VarChar(40)
+  action        String   @db.VarChar(80)
+  targetType    String?  @db.VarChar(40)
+  targetId      String?  @db.VarChar(120)
+  reason        String?  @db.Text
+  reference     String?  @db.VarChar(120)
+  ipAddress     String?  @db.VarChar(64)
+  userAgent     String?  @db.VarChar(512)
+  before        Json?
+  after         Json?
+  createdAt     DateTime @default(now())
+
+  actor AdminUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@index([action, createdAt])
+  @@map("admin_audit_logs")
+}
+
+model AdminNote {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  authorId   String?  @db.Uuid
+  body       String   @db.Text
+  createdAt  DateTime @default(now())
+
+  author AdminUser? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, createdAt])
+  @@map("admin_notes")
+}
+
+/// Tracks a request only. Approval never grants tenant access or changes tenant
+/// authorization; no core support-session capability exists.
+model AdminSupportRequest {
+  id                 String    @id @default(uuid()) @db.Uuid
+  businessId         String    @db.Uuid
+  requestedById      String    @db.Uuid
+  reason             String    @db.Text
+  reference          String?   @db.VarChar(120)
+  scope              String    @db.VarChar(200)
+  requestedExpiresAt DateTime?
+  status             String    @default("REQUESTED") @db.VarChar(20)
+  reviewedById       String?   @db.Uuid
+  reviewedAt         DateTime?
+  reviewNote         String?   @db.Text
+  createdAt          DateTime  @default(now())
+
+  requestedBy AdminUser  @relation("SupportRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  reviewedBy  AdminUser? @relation("SupportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([businessId, createdAt])
+  @@index([status, createdAt])
+  @@map("admin_support_requests")
+}
+
+model AdminSavedView {
+  id        String   @id @default(uuid()) @db.Uuid
+  adminId   String   @db.Uuid
+  name      String   @db.VarChar(80)
+  query     Json
+  createdAt DateTime @default(now())
+
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@unique([adminId, name])
+  @@map("admin_saved_views")
+}
+
+/// Login throttling records owned by the admin console. Keyed by a hash, never
+/// a raw email or IP address.
+model AdminLoginAttempt {
+  id        String   @id @default(uuid()) @db.Uuid
+  keyHash   String   @db.VarChar(255)
+  createdAt DateTime @default(now())
+
+  @@index([keyHash, createdAt])
+  @@map("admin_login_attempts")
+}
