@@ -198,3 +198,25 @@ describe("pricing list rendering", () => {
     expect(landing).toContain("/register?plan=");
   });
 });
+
+describe("landing hero copy", () => {
+  it("asks the debt question and highlights the key word in both languages", () => {
+    const landing = source("components/landing/landing-page.tsx");
+    expect(landing).toContain('before: "Je! Kuna wateja"');
+    expect(landing).toContain('highlight: "UNAOWADAI"');
+    expect(landing).toContain('before: "Do you have CUSTOMERS that"');
+    expect(landing).toContain('highlight: "OWES"');
+    expect(landing).toContain('className="hero-brand">{t.hero.highlight}');
+    expect(landing).not.toContain("t.hero.rest");
+  });
+
+  it("uses the Ndio/Yes CTA label and the expanded SMS/email description", () => {
+    const landing = source("components/landing/landing-page.tsx");
+    expect(landing).toContain('primary: "Ndio"');
+    expect(landing).toContain('primary: "Yes"');
+    expect(landing).toContain("Fanya biashara, jaza deni, fuatilia malipo la deni");
+    expect(landing).toContain("SMS/e-mail");
+    // The hero CTA still points to registration.
+    expect(landing).toContain('className="btn-primary hero-primary" href="/register"');
+  });
+});

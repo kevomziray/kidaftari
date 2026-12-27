@@ -16,9 +16,12 @@ const copy = {
     nav: { pricing: "Bei", signIn: "Ingia", start: "Anza Bure" },
     hero: {
       eyebrow: "DAFTARI LA DENI LA KIDIJITALI",
-      rest: "— Daftari Lako la Deni la Kidijitali",
-      description: "Andika deni, fuatilia salio na uwakumbushe wateja kwa SMS kiotomatiki.",
-      primary: "Anza Bure",
+      before: "Je! Kuna wateja",
+      highlight: "UNAOWADAI",
+      after: "?",
+      description:
+        "Fanya biashara, jaza deni, fuatilia malipo la deni na kuwakumbusha wateja kwa SMS/e-mail kiotomatiki.",
+      primary: "Ndio",
       secondary: "Ona Inavyofanya Kazi",
       note: "Rahisi kwa kila duka. Imeundwa kwa Tanzania.",
     },
@@ -88,9 +91,12 @@ const copy = {
     nav: { pricing: "Pricing", signIn: "Sign in", start: "Start Free" },
     hero: {
       eyebrow: "YOUR DIGITAL CREDIT NOTEBOOK",
-      rest: "— Your Digital Credit Notebook",
-      description: "Record credit, track balances and automatically remind customers to pay.",
-      primary: "Start Free",
+      before: "Do you have CUSTOMERS that",
+      highlight: "OWES",
+      after: " you money?",
+      description:
+        "Do business, record credit, track repayments and automatically remind customers by SMS/email.",
+      primary: "Yes",
       secondary: "See How It Works",
       note: "Simple enough for every shop. Built for Tanzania.",
     },
@@ -217,7 +223,8 @@ export function LandingPage({ initialLang }: { initialLang: Lang }) {
         <div className="hero-copy">
           <p className="eyebrow">{t.hero.eyebrow}</p>
           <h1>
-            <span className="hero-brand">KREDOO</span> {t.hero.rest}
+            {t.hero.before} <span className="hero-brand">{t.hero.highlight}</span>
+            {t.hero.after}
           </h1>
           <p className="hero-description">{t.hero.description}</p>
           <div className="hero-actions">
