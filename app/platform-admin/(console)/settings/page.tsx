@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AdminForbidden } from "@/components/platform-admin/admin-forbidden";
 import {
   AdminActiveForm,
+  AdminCreateForm,
   AdminRoleForm,
   ChangePasswordForm,
   DeleteSavedViewForm,
@@ -156,7 +157,7 @@ export default async function PlatformAdminSettingsPage() {
         </div>
       </div>
 
-      <div className="pa-card">
+      <div className="pa-card" id="unlock-core-changes">
         <h2>Unlock core changes</h2>
         <p className="pa-card-sub">
           Sensitive operations (plan and access changes, SMS credits, payment actions, catalogue,
@@ -200,6 +201,20 @@ export default async function PlatformAdminSettingsPage() {
             Role changes, activation changes and session revocations require password step-up and
             append an audit event.
           </p>
+          {canManageAdmins ? (
+            <>
+              <h3 style={{ marginTop: 4 }}>Add administrator</h3>
+              {stepUp ? (
+                <AdminCreateForm />
+              ) : (
+                <p className="pa-muted">
+                  <a href="#unlock-core-changes">Unlock changes above</a> to add a new
+                  administrator.
+                </p>
+              )}
+              <hr style={{ border: 0, borderTop: "1px solid #dce7ea", margin: "18px 0" }} />
+            </>
+          ) : null}
           <div className="pa-table-wrap">
             <table className="pa-table">
               <thead>
@@ -219,6 +234,7 @@ export default async function PlatformAdminSettingsPage() {
                       {account.name}
                       <div className="pa-muted" style={{ fontSize: 11 }}>
                         {account.email}
+                        {account.phone ? ` · ${account.phone}` : ""}
                       </div>
                     </td>
                     <td>

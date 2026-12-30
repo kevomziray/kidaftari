@@ -740,6 +740,7 @@ export async function listAdminAccounts() {
       id: true,
       name: true,
       email: true,
+      phone: true,
       role: true,
       active: true,
       lastLoginAt: true,

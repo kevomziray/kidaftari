@@ -104,30 +104,31 @@ Roles are defined in `lib/admin/roles.ts`; unknown roles receive no permissions.
 
 ### Category A — implemented safely
 
-| Feature                                | Implementation                                                                                                                                                                                                            |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Admin login/logout/admin identity      | `/platform-admin/login`, `admin_users`, `admin_sessions`                                                                                                                                                                  |
-| MFA enrolment/verification             | `/platform-admin/settings/mfa`, TOTP challenge at `/platform-admin/login/mfa`, 10 one-time recovery codes, encrypted secret, audited enrolment/disable                                                                    |
-| Role-based access, server-side 401/403 | pages, server actions, `/api/platform-admin/*`                                                                                                                                                                            |
-| Overview                               | registrations, activated, inactive, paid conversion, plan distribution, collected/pending/failed payment attempts, estimated MRR/ARR, SMS totals/delivery/cost/credits, reminder counts, heartbeat, near-limit businesses |
-| Business directory                     | read-only search by name/tenant ID/owner name+phone/email/location, plan/status filters, pagination, saved views                                                                                                          |
-| Business detail                        | safe profile, subscription summary, aggregate counters, device/session count, masked directory contacts                                                                                                                   |
-| Plans & subscriptions                  | read-only catalog and business renewal list                                                                                                                                                                               |
-| Billing                                | safe payment records, provider reference/callback presence, masked payer phone, collected/pending/failed totals                                                                                                           |
-| SMS operations                         | status/provider/type aggregates, cost, credits remaining, purchased top-up credits, failure counts; no bodies                                                                                                             |
-| Support notes and requests             | new admin tables; request fields reason/scope/reference/expiry/status; approval is tracking-only                                                                                                                          |
-| System health                          | scheduler heartbeat, queue depths from statuses, failure counts, status distributions                                                                                                                                     |
-| Audit                                  | append-only admin audit browser, action filter, snapshots                                                                                                                                                                 |
-| Admin settings                         | own sessions + revoke other own sessions, saved views, admin list, role/activation/session management with step-up                                                                                                        |
-| Health API                             | `GET /api/platform-admin/businesses`, `GET /api/platform-admin/audit` (no-store, admin-only)                                                                                                                              |
-| Business operations                    | business detail: assign plan (FREE/STARTER/PRO/ENTERPRISE), add SMS credits, suspend/restore access (suspends revokes all tenant sessions); step-up + audit                                                               |
-| Pending payment actions                | Billing page: mark paid through `applyPaidBilling`, cancel as not received (texts owner to repay), delete unpaid attempt; step-up + audit                                                                                 |
-| Catalogue management                   | `/platform-admin/catalogue`: add/edit items, retire/restore, aliases/units; step-up + audit; `/products` revalidated                                                                                                      |
-| Funnel insights                        | `/platform-admin/insights`: 30-day analytics event funnel and latest events; read-only                                                                                                                                    |
-| Email operations                       | `/platform-admin/email`: provider settings (console/Resend/Postmark), test email, failed-email retry, email log with masked recipients; step-up + audit                                                                   |
-| Payment gateway operations             | `/platform-admin/payments`: manual/PalmPesa/AzamPay configuration with encrypted credentials; step-up + audit                                                                                                             |
-| Referrals                              | `/platform-admin/referrals`: status counts, recent referrals, reverse rewarded referral; step-up + audit                                                                                                                  |
-| Legacy admin history                   | Audit page shows recent historical events from the retired `/admin` console read-only                                                                                                                                     |
+| Feature                                | Implementation                                                                                                                                                                                                                         |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Admin login/logout/admin identity      | `/platform-admin/login`, `admin_users`, `admin_sessions`                                                                                                                                                                               |
+| MFA enrolment/verification             | `/platform-admin/settings/mfa`, TOTP challenge at `/platform-admin/login/mfa`, 10 one-time recovery codes, encrypted secret, audited enrolment/disable                                                                                 |
+| Role-based access, server-side 401/403 | pages, server actions, `/api/platform-admin/*`                                                                                                                                                                                         |
+| Overview                               | registrations, activated, inactive, paid conversion, plan distribution, collected/pending/failed payment attempts, estimated MRR/ARR, SMS totals/delivery/cost/credits, reminder counts, heartbeat, near-limit businesses              |
+| Business directory                     | read-only search by name/tenant ID/owner name+phone/email/location, plan/status filters, pagination, saved views                                                                                                                       |
+| Business detail                        | safe profile, subscription summary, aggregate counters, device/session count, masked directory contacts                                                                                                                                |
+| Plans & subscriptions                  | read-only catalog and business renewal list                                                                                                                                                                                            |
+| Billing                                | safe payment records, provider reference/callback presence, masked payer phone, collected/pending/failed totals                                                                                                                        |
+| SMS operations                         | status/provider/type aggregates, cost, credits remaining, purchased top-up credits, failure counts; no bodies                                                                                                                          |
+| Support notes and requests             | new admin tables; request fields reason/scope/reference/expiry/status; approval is tracking-only                                                                                                                                       |
+| System health                          | scheduler heartbeat, queue depths from statuses, failure counts, status distributions                                                                                                                                                  |
+| Audit                                  | append-only admin audit browser, action filter, snapshots                                                                                                                                                                              |
+| Admin settings                         | own sessions + revoke other own sessions, saved views, admin list, role/activation/session management with step-up                                                                                                                     |
+| Administrator management               | Platform Owner can add admins (name, email, phone, role, temporary password), change roles, activate/deactivate and revoke sessions; all changes require step-up and are audited. Phone is a contact field, not a login or MFA factor. |
+| Health API                             | `GET /api/platform-admin/businesses`, `GET /api/platform-admin/audit` (no-store, admin-only)                                                                                                                                           |
+| Business operations                    | business detail: assign plan (FREE/STARTER/PRO/ENTERPRISE), add SMS credits, suspend/restore access (suspends revokes all tenant sessions); step-up + audit                                                                            |
+| Pending payment actions                | Billing page: mark paid through `applyPaidBilling`, cancel as not received (texts owner to repay), delete unpaid attempt; step-up + audit                                                                                              |
+| Catalogue management                   | `/platform-admin/catalogue`: add/edit items, retire/restore, aliases/units; step-up + audit; `/products` revalidated                                                                                                                   |
+| Funnel insights                        | `/platform-admin/insights`: 30-day analytics event funnel and latest events; read-only                                                                                                                                                 |
+| Email operations                       | `/platform-admin/email`: provider settings (console/Resend/Postmark), test email, failed-email retry, email log with masked recipients; step-up + audit                                                                                |
+| Payment gateway operations             | `/platform-admin/payments`: manual/PalmPesa/AzamPay configuration with encrypted credentials; step-up + audit                                                                                                                          |
+| Referrals                              | `/platform-admin/referrals`: status counts, recent referrals, reverse rewarded referral; step-up + audit                                                                                                                               |
+| Legacy admin history                   | Audit page shows recent historical events from the retired `/admin` console read-only                                                                                                                                                  |
 
 ### Category B — read-only until an approved core capability exists
 
@@ -166,6 +167,8 @@ Roles are defined in `lib/admin/roles.ts`; unknown roles receive no permissions.
   `admin_login_challenges` and `admin_recovery_codes` (RLS/revoke included).
   Both were applied to the configured database on 2026-12-23; see the discovery
   note about the first failed attempt and file correction.
+- `prisma/migrations/20261230120000_platform_admin_phone/migration.sql` — adds
+  the optional `admin_users.phone` contact column. Applied on 2026-12-30.
 - `lib/admin/{roles,auth,audit,data,metrics,format,totp,action-state,operations-data}.ts`
 - `app/platform-admin/` (login, console routes, server actions, catalogue/operations actions, isolated CSS)
 - `components/platform-admin/*`
@@ -256,6 +259,9 @@ Removed on 2026-12-30 after porting its features:
 - `tests/platform-admin-operations.test.ts`: plan changes, access suspension and
   session revocation, SMS credit validation, payment confirmation/deletion
   guards, Postmark settings encryption and payment gateway validation.
+- `tests/platform-admin-admins.test.ts`: Platform Owner admin creation, email
+  uniqueness, password validation, role assignment and audit entry; permission
+  and step-up enforcement.
 - `tests/catalog.test.ts`: admin catalogue permission/step-up checks and audit
   entries (plus existing shop catalogue-import tests).
 
@@ -264,7 +270,7 @@ made. Database integration verification (migration application, read-only
 role/transaction against real PostgreSQL) was not possible in this environment
 and remains a deployment step.
 
-Verified on 2026-12-30: 27 test files / 205 tests passed, lint 0 errors, type
+Verified on 2026-12-30: 28 test files / 208 tests passed, lint 0 errors, type
 check passed, production build passed. Earlier on 2026-12-23 both admin
 migrations were applied and `admin@avast.co.tz` was provisioned, then MFA was
 enabled. The `/admin` console and its routes are removed; `/platform-admin` is

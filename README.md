@@ -154,6 +154,11 @@ recovery codes. The password can be changed in Admin settings. If the password a
 lost, an operator with database access can reset both with `--reset --reset-mfa`. The legacy
 `/admin` area and its separate login have been removed.
 
+After the first Platform Owner exists, they can add other administrators in
+**Admin settings → Administrators**: full name, email, phone number, role, and a temporary
+password (12+ characters). The same screen changes roles, activates/deactivates accounts and
+revokes sessions. New admins must sign in and enrol MFA before the console opens.
+
 Seed or extend the starter catalogue (idempotent, skips existing names):
 
 ```powershell

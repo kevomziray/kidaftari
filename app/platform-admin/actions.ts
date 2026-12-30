@@ -15,6 +15,7 @@ import {
   generateAndStoreAdminRecoveryCodes,
   getAdminActor,
   grantAdminStepUp,
+  hasRecentAdminStepUp,
   getAdminLoginChallenge,
   markAdminLoginChallengeUsed,
   isAdminLoginRateLimited,
@@ -724,6 +725,73 @@ export async function deleteSavedViewAction(
   }
 }
 
+export async function createAdminAccountAction(
+  _: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const permitted = await guard("admins:manage");
+  if (!permitted.ok) return permitted.state;
+  const actor = permitted.actor;
+  if (!(await hasRecentAdminStepUp(actor))) {
+    return { message: "Unlock changes in Admin settings before adding an administrator." };
+  }
+
+  const name = clean(formData, "name", 160);
+  const email = clean(formData, "email", 320).toLowerCase();
+  const phone = clean(formData, "phone", 32);
+  const role = clean(formData, "role", 40);
+  const password = String(formData.get("password") ?? "");
+  const confirmPassword = String(formData.get("confirmPassword") ?? "");
+
+  if (!name) return { message: "Enter the administrator's full name." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { message: "Enter a valid email address." };
+  if (!/^\+?[0-9][0-9\s()-]{6,30}$/.test(phone)) {
+    return { message: "Enter a valid phone number, for example 0712 345 678." };
+  }
+  if (!isAdminRole(role)) return { message: "Choose a valid admin role." };
+  if (password.length < 12) return { message: "Use at least 12 characters for the password." };
+  if (new TextEncoder().encode(password).length > 72) {
+    return {
+      message: "Use at most 72 bytes for the password (fewer for emoji or accented characters).",
+    };
+  }
+  if (password !== confirmPassword) return { message: "The passwords do not match." };
+
+  try {
+    await assertSameOrigin();
+    const existing = await prisma.adminUser.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (existing) return { message: "An administrator with that email already exists." };
+    const passwordHash = await bcrypt.hash(password, 12);
+    const created = await prisma.adminUser.create({
+      data: { name, email, phone, role, passwordHash, active: true, mfaEnabled: false },
+      select: { id: true, email: true, role: true },
+    });
+    const meta = await adminRequestMeta();
+    await writeAdminAudit({
+      actor,
+      action: "ADMIN_ACCOUNT_CREATED",
+      targetType: "admin_user",
+      targetId: created.id,
+      after: { email: created.email, role: created.role, active: true },
+      ...meta,
+    }).catch(() => undefined);
+    revalidatePath("/platform-admin/settings");
+    return {
+      success: true,
+      message:
+        "Administrator created. They must sign in and set up two-factor authentication before using the console.",
+    };
+  } catch (error) {
+    if (typeof error === "object" && error && "code" in error && error.code === "P2002") {
+      return { message: "An administrator with that email already exists." };
+    }
+    console.error("Admin account creation failed");
+    return { message: "The administrator could not be created. Try again." };
+  }
+}
 export async function changeAdminRoleAction(
   _: ActionState,
   formData: FormData,
