@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { createCatalogItemAction } from "@/app/actions/catalog";
+import { createCatalogItemAction } from "@/app/platform-admin/catalogue-actions";
 import { ActionMessage, FieldError } from "@/components/ui/action-message";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { ADMIN_UNITS, type ActionState } from "@/lib/validation";

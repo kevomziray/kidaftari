@@ -18,10 +18,21 @@ export type AdminRole = (typeof ADMIN_ROLE_IDS)[number];
 export type AdminPermission =
   | "overview:read"
   | "businesses:read"
+  | "businesses:manage"
   | "plans:read"
   | "billing:read"
+  | "billing:manage"
   | "sms:read"
+  | "sms:manage"
   | "health:read"
+  | "catalogue:read"
+  | "catalogue:write"
+  | "analytics:read"
+  | "referrals:read"
+  | "referrals:manage"
+  | "email:read"
+  | "email:manage"
+  | "payments:manage"
   | "support:read"
   | "support:write"
   | "support:approve"
@@ -50,6 +61,10 @@ const ALL_READ: AdminPermission[] = [
   "billing:read",
   "sms:read",
   "health:read",
+  "catalogue:read",
+  "analytics:read",
+  "referrals:read",
+  "email:read",
   "support:read",
   "audit:read",
   "admins:read",
@@ -62,6 +77,13 @@ const ROLE_PERMISSIONS: Record<AdminRole, ReadonlySet<AdminPermission>> = {
     "support:approve",
     "notes:write",
     "saved_views:write",
+    "businesses:manage",
+    "billing:manage",
+    "sms:manage",
+    "catalogue:write",
+    "referrals:manage",
+    "email:manage",
+    "payments:manage",
     "admins:manage",
     "settings:read",
     "settings:write",
@@ -73,6 +95,10 @@ const ROLE_PERMISSIONS: Record<AdminRole, ReadonlySet<AdminPermission>> = {
     "billing:read",
     "support:read",
     "audit:read",
+    "businesses:manage",
+    "billing:manage",
+    "payments:manage",
+    "analytics:read",
     "settings:read",
     "settings:write",
   ]),
@@ -85,6 +111,14 @@ const ROLE_PERMISSIONS: Record<AdminRole, ReadonlySet<AdminPermission>> = {
     "support:write",
     "notes:write",
     "saved_views:write",
+    "businesses:manage",
+    "billing:manage",
+    "catalogue:read",
+    "catalogue:write",
+    "referrals:read",
+    "referrals:manage",
+    "analytics:read",
+    "email:read",
     "settings:read",
     "settings:write",
   ]),
@@ -95,6 +129,7 @@ const ROLE_PERMISSIONS: Record<AdminRole, ReadonlySet<AdminPermission>> = {
     "health:read",
     "support:read",
     "notes:write",
+    "sms:manage",
     "settings:read",
     "settings:write",
   ]),
@@ -118,6 +153,10 @@ const ROLE_PERMISSIONS: Record<AdminRole, ReadonlySet<AdminPermission>> = {
     "support:read",
     "audit:read",
     "admins:read",
+    "catalogue:read",
+    "analytics:read",
+    "referrals:read",
+    "email:read",
     "settings:read",
   ]),
   INTEGRATION_ADMIN: new Set<AdminPermission>([
@@ -128,6 +167,10 @@ const ROLE_PERMISSIONS: Record<AdminRole, ReadonlySet<AdminPermission>> = {
     "sms:read",
     "health:read",
     "audit:read",
+    "analytics:read",
+    "email:read",
+    "email:manage",
+    "payments:manage",
     "settings:read",
   ]),
 };
@@ -158,9 +201,14 @@ export const ADMIN_NAV: ReadonlyArray<{
 }> = [
   { href: "/platform-admin", label: "Overview", permission: "overview:read" },
   { href: "/platform-admin/businesses", label: "Businesses", permission: "businesses:read" },
+  { href: "/platform-admin/catalogue", label: "Catalogue", permission: "catalogue:read" },
+  { href: "/platform-admin/insights", label: "Funnel", permission: "analytics:read" },
   { href: "/platform-admin/plans", label: "Plans & subscriptions", permission: "plans:read" },
   { href: "/platform-admin/billing", label: "Billing", permission: "billing:read" },
+  { href: "/platform-admin/payments", label: "Payment gateway", permission: "billing:read" },
   { href: "/platform-admin/sms", label: "SMS operations", permission: "sms:read" },
+  { href: "/platform-admin/email", label: "Email", permission: "email:read" },
+  { href: "/platform-admin/referrals", label: "Referrals", permission: "referrals:read" },
   { href: "/platform-admin/support", label: "Support & notes", permission: "support:read" },
   { href: "/platform-admin/operations", label: "System health", permission: "health:read" },
   { href: "/platform-admin/audit", label: "Audit", permission: "audit:read" },

@@ -4,6 +4,7 @@ import { AdminForbidden } from "@/components/platform-admin/admin-forbidden";
 import { requireAdminPage } from "@/lib/admin/auth";
 import { firstParam, getAdminAuditLog } from "@/lib/admin/data";
 import { formatAdminDateTime } from "@/lib/admin/format";
+import { listLegacyPlatformAudit } from "@/lib/admin/operations-data";
 
 export const metadata: Metadata = { title: "Audit" };
 
@@ -26,7 +27,10 @@ export default async function PlatformAdminAuditPage({
   const action = (firstParam(params.action) ?? "").trim().slice(0, 80);
   const pageNumber = Number(firstParam(params.page));
   const page = Number.isInteger(pageNumber) && pageNumber >= 1 ? pageNumber : 1;
-  const audit = await getAdminAuditLog({ action, page });
+  const [audit, legacy] = await Promise.all([
+    getAdminAuditLog({ action, page }),
+    listLegacyPlatformAudit(),
+  ]);
 
   return (
     <>
@@ -155,6 +159,42 @@ export default async function PlatformAdminAuditPage({
           </>
         ) : (
           <p className="pa-empty">No audit events match this filter.</p>
+        )}
+      </div>
+
+      <div className="pa-card">
+        <h2>Legacy admin history</h2>
+        <p className="pa-card-sub">
+          Historical events from the retired /admin console, kept read-only for continuity. New
+          changes are recorded in the audit table above.
+        </p>
+        {legacy.length ? (
+          <div className="pa-table-wrap">
+            <table className="pa-table">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Admin</th>
+                  <th>Action</th>
+                  <th>Entity</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                {legacy.map((row) => (
+                  <tr key={row.id}>
+                    <td>{formatAdminDateTime(row.createdAt)}</td>
+                    <td>{row.admin?.email ?? "—"}</td>
+                    <td className="pa-mono">{row.action}</td>
+                    <td>{row.entityType}</td>
+                    <td>{row.description ?? row.entityId ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="pa-muted">No legacy admin events.</p>
         )}
       </div>
     </>

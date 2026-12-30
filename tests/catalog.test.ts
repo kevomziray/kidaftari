@@ -13,19 +13,21 @@ vi.mock("@/lib/prisma", () => ({
     catalogItem: { findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
     product: { findMany: vi.fn(), createMany: vi.fn() },
     auditLog: { create: vi.fn() },
+    adminAuditLog: { create: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
 vi.mock("@/lib/tenant", () => ({ requireActor: vi.fn() }));
-vi.mock("@/lib/platform-auth", () => ({
-  requireAdmin: vi.fn(),
-  writePlatformAudit: vi.fn(),
+vi.mock("@/lib/admin/auth", () => ({
+  getAdminActor: vi.fn(),
+  hasRecentAdminStepUp: vi.fn(),
+  recordAdminAccessDenied: vi.fn(),
 }));
 
 import { importCatalogueItemsAction } from "@/app/actions/catalog-import";
-import { createCatalogItemAction } from "@/app/actions/catalog";
+import { createCatalogItemAction } from "@/app/platform-admin/catalogue-actions";
 import { requireActor } from "@/lib/tenant";
-import { requireAdmin, writePlatformAudit } from "@/lib/platform-auth";
+import { getAdminActor, hasRecentAdminStepUp, recordAdminAccessDenied } from "@/lib/admin/auth";
 import { prisma } from "@/lib/prisma";
 
 const businessId = "10000000-0000-4000-8000-000000000001";
@@ -51,6 +53,16 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(prisma.$transaction).mockImplementation((async (callback: (tx: unknown) => unknown) =>
     callback(prisma)) as never);
+  vi.mocked(getAdminActor).mockResolvedValue({
+    id: "admin-1",
+    email: "admin@example.test",
+    name: "Admin",
+    role: "PLATFORM_OWNER",
+    sessionId: "session-1",
+    timezone: "Africa/Dar_es_Salaam",
+    mfaEnabled: true,
+  } as never);
+  vi.mocked(hasRecentAdminStepUp).mockResolvedValue(true);
 });
 
 describe("catalogue import", () => {
@@ -83,7 +95,7 @@ describe("catalogue import", () => {
     };
     expect(created.data).toHaveLength(1);
     expect(created.data[0]).toMatchObject({ name: "Soap", unit: "pcs", unitPrice: null });
-    expect(writePlatformAudit).not.toHaveBeenCalled();
+    expect(prisma.adminAuditLog.create).not.toHaveBeenCalled();
   });
 
   it("rejects an empty selection", async () => {
@@ -96,7 +108,6 @@ describe("catalogue import", () => {
 
 describe("admin catalogue management", () => {
   it("creates an item and records a platform audit entry", async () => {
-    vi.mocked(requireAdmin).mockResolvedValue({ adminId: "admin-1" } as never);
     vi.mocked(prisma.catalogItem.create).mockResolvedValue({
       id: catalogA,
       name: "Sugar",
@@ -119,18 +130,51 @@ describe("admin catalogue management", () => {
     };
     expect(created.data.aliases).toEqual(["sukari", "shugari"]);
     expect(created.data.unit).toBe("kg");
-    expect(writePlatformAudit).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "CATALOG_ITEM_CREATED", entityType: "CatalogItem" }),
-    );
+    expect(prisma.adminAuditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: "CATALOG_ITEM_CREATED",
+        targetType: "catalog_item",
+        actorId: "admin-1",
+      }),
+    });
   });
 
   it("rejects an invalid unit", async () => {
-    vi.mocked(requireAdmin).mockResolvedValue({ adminId: "admin-1" } as never);
     const state = await createCatalogItemAction(
       {},
       form({ name: "Sugar", unit: "crate", category: "Food" }),
     );
     expect(state.success).toBeUndefined();
+    expect(prisma.catalogItem.create).not.toHaveBeenCalled();
+  });
+
+  it("requires catalogue permission and a recent password step-up", async () => {
+    vi.mocked(hasRecentAdminStepUp).mockResolvedValue(false);
+    const locked = await createCatalogItemAction(
+      {},
+      form({ name: "Sugar", unit: "kg", category: "Food" }),
+    );
+    expect(locked.success).toBeUndefined();
+    expect(locked.message).toMatch(/unlock/i);
+    expect(prisma.catalogItem.create).not.toHaveBeenCalled();
+
+    vi.mocked(hasRecentAdminStepUp).mockResolvedValue(true);
+    vi.mocked(getAdminActor).mockResolvedValue({
+      id: "admin-2",
+      email: "agent@example.test",
+      name: "Agent",
+      role: "SUPPORT_AGENT",
+      sessionId: "session-2",
+      timezone: "Africa/Dar_es_Salaam",
+      mfaEnabled: true,
+    } as never);
+    const denied = await createCatalogItemAction(
+      {},
+      form({ name: "Sugar", unit: "kg", category: "Food" }),
+    );
+    expect(denied.success).toBeUndefined();
+    expect(denied.message).toMatch(/permission/i);
+    expect(recordAdminAccessDenied).toHaveBeenCalled();
     expect(prisma.catalogItem.create).not.toHaveBeenCalled();
   });
 });

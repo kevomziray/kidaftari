@@ -32,8 +32,8 @@ export default async function PlatformAdminOverviewPage() {
         <div>
           <h1>Platform overview</h1>
           <p>
-            Aggregated read-only view of KREDOO operations. No customer, debt, payment-history or
-            SMS-body records are shown here.
+            Aggregated view of KREDOO operations. No customer, debt, payment-history or SMS-body
+            records are shown here; operational actions live in their own sections.
           </p>
         </div>
       </div>

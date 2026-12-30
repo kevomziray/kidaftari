@@ -14,6 +14,7 @@ import {
   createAdminSession,
   generateAndStoreAdminRecoveryCodes,
   getAdminActor,
+  grantAdminStepUp,
   getAdminLoginChallenge,
   markAdminLoginChallengeUsed,
   isAdminLoginRateLimited,
@@ -433,6 +434,39 @@ export async function changeAdminPasswordAction(
   } catch {
     console.error("Admin password change failed");
     return { message: "The password could not be changed. Try again." };
+  }
+}
+export async function unlockAdminChangesAction(
+  _: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const actor = await getAdminActor();
+  if (!actor) return { message: "Your admin session has expired. Sign in again." };
+  if (!actor.mfaEnabled) {
+    return { message: "Set up two-factor authentication before unlocking changes." };
+  }
+  const password = String(formData.get("password") ?? "").slice(0, 200);
+  if (!password) return { message: "Enter your admin password." };
+  try {
+    await assertSameOrigin();
+    if (!(await verifyAdminStepUp(actor, password))) {
+      await recordStepUpFailure(actor, "unlock_changes");
+      return { message: "Your admin password is incorrect." };
+    }
+    await grantAdminStepUp(actor);
+    const meta = await adminRequestMeta();
+    await writeAdminAudit({
+      actor,
+      action: "ADMIN_STEP_UP_GRANTED",
+      targetType: "admin_user",
+      targetId: actor.id,
+      ...meta,
+    }).catch(() => undefined);
+    revalidatePath("/platform-admin", "layout");
+    return { success: true, message: "Changes unlocked for 10 minutes." };
+  } catch {
+    console.error("Admin step-up failed");
+    return { message: "Could not unlock changes. Try again." };
   }
 }
 export async function logoutAdminAction() {

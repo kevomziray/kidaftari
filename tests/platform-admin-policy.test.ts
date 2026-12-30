@@ -48,11 +48,25 @@ describe("platform admin RBAC", () => {
     expect(hasAdminPermission("SUPPORT_AGENT", "admins:manage")).toBe(false);
     expect(hasAdminPermission("FINANCE_ADMIN", "billing:read")).toBe(true);
     expect(hasAdminPermission("FINANCE_ADMIN", "notes:write")).toBe(false);
+    expect(hasAdminPermission("FINANCE_ADMIN", "billing:manage")).toBe(true);
+    expect(hasAdminPermission("FINANCE_ADMIN", "businesses:manage")).toBe(true);
+    expect(hasAdminPermission("FINANCE_ADMIN", "payments:manage")).toBe(true);
+    expect(hasAdminPermission("FINANCE_ADMIN", "catalogue:write")).toBe(false);
+    expect(hasAdminPermission("CUSTOMER_OPS", "catalogue:write")).toBe(true);
+    expect(hasAdminPermission("CUSTOMER_OPS", "referrals:manage")).toBe(true);
+    expect(hasAdminPermission("CUSTOMER_OPS", "payments:manage")).toBe(false);
     expect(hasAdminPermission("SMS_OPS", "sms:read")).toBe(true);
+    expect(hasAdminPermission("SMS_OPS", "sms:manage")).toBe(true);
+    expect(hasAdminPermission("SMS_OPS", "businesses:manage")).toBe(false);
     expect(hasAdminPermission("SMS_OPS", "audit:read")).toBe(false);
     expect(hasAdminPermission("SECURITY_AUDITOR", "audit:read")).toBe(true);
     expect(hasAdminPermission("SECURITY_AUDITOR", "notes:write")).toBe(false);
+    expect(hasAdminPermission("SECURITY_AUDITOR", "catalogue:read")).toBe(true);
+    expect(hasAdminPermission("SECURITY_AUDITOR", "catalogue:write")).toBe(false);
     expect(hasAdminPermission("INTEGRATION_ADMIN", "health:read")).toBe(true);
+    expect(hasAdminPermission("INTEGRATION_ADMIN", "payments:manage")).toBe(true);
+    expect(hasAdminPermission("INTEGRATION_ADMIN", "email:manage")).toBe(true);
+    expect(hasAdminPermission("INTEGRATION_ADMIN", "businesses:manage")).toBe(false);
     expect(hasAdminPermission("INTEGRATION_ADMIN", "support:write")).toBe(false);
     // Only the Platform Owner can manage admins and approve support requests.
     for (const role of ADMIN_ROLE_IDS) {

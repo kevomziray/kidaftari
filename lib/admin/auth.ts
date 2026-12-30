@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { hasAdminPermission, isAdminRole, type AdminPermission } from "@/lib/admin/roles";
 import { writeAdminAudit } from "@/lib/admin/audit";
-import { decryptSecret } from "@/lib/crypto";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { generateRecoveryCodes, hashRecoveryCode, verifyTotp } from "@/lib/admin/totp";
 
 export const ADMIN_CONSOLE_COOKIE = "kredoo_platform_admin";
@@ -239,6 +239,7 @@ export async function revokeCurrentAdminSession(actor: AdminActor) {
   } catch {
     // Cookie deletion is best-effort when the session row is already revoked.
   }
+  await clearAdminStepUpCookie();
 }
 
 export async function revokeOtherAdminSessions(actor: AdminActor) {
@@ -263,6 +264,8 @@ export function isAdminSessionCookiePresent(requestCookies: {
   return Boolean(requestCookies.get(ADMIN_CONSOLE_COOKIE)?.value);
 }
 export const ADMIN_MFA_COOKIE = "kredoo_platform_mfa";
+export const ADMIN_STEP_UP_COOKIE = "kredoo_platform_stepup";
+export const ADMIN_STEP_UP_TTL_MS = 10 * 60 * 1000;
 export const ADMIN_MFA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
 export type AdminLoginChallengeView = {
@@ -405,4 +408,45 @@ export async function generateAndStoreAdminRecoveryCodes(adminId: string): Promi
     data: codes.map((code) => ({ adminId, codeHash: hashRecoveryCode(code) })),
   });
   return codes;
+}
+
+/**
+ * Sensitive admin changes require the admin to re-enter their password for a
+ * short window. The cookie is bound to the current admin session.
+ */
+export async function grantAdminStepUp(actor: AdminActor) {
+  const expiresAt = new Date(Date.now() + ADMIN_STEP_UP_TTL_MS);
+  const value = encryptSecret(`${actor.sessionId}:${expiresAt.getTime()}`);
+  (await cookies()).set(ADMIN_STEP_UP_COOKIE, value, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    expires: expiresAt,
+  });
+  return expiresAt;
+}
+
+export async function hasRecentAdminStepUp(actor: AdminActor): Promise<boolean> {
+  try {
+    const raw = (await cookies()).get(ADMIN_STEP_UP_COOKIE)?.value;
+    if (!raw) return false;
+    const decoded = decryptSecret(raw);
+    if (!decoded) return false;
+    const separator = decoded.indexOf(":");
+    if (separator === -1) return false;
+    const sessionId = decoded.slice(0, separator);
+    const expiresAt = Number(decoded.slice(separator + 1));
+    return sessionId === actor.sessionId && Number.isFinite(expiresAt) && expiresAt > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+export async function clearAdminStepUpCookie() {
+  try {
+    (await cookies()).delete(ADMIN_STEP_UP_COOKIE);
+  } catch {
+    // Best-effort cleanup.
+  }
 }

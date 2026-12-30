@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminForbidden } from "@/components/platform-admin/admin-forbidden";
-import { requireAdminPage } from "@/lib/admin/auth";
-import { getBillingSummary, listBillingPayments, parseBillingFilters } from "@/lib/admin/data";
+import { StepUpForm } from "@/components/platform-admin/admin-forms";
+import { hasRecentAdminStepUp, requireAdminPage } from "@/lib/admin/auth";
+import {
+  firstParam,
+  getBillingSummary,
+  listBillingPayments,
+  parseBillingFilters,
+} from "@/lib/admin/data";
+import { listPendingBillingPayments } from "@/lib/admin/operations-data";
 import {
   formatAdminDateTime,
   formatTzs,
@@ -10,6 +17,12 @@ import {
   shortReference,
   statusTone,
 } from "@/lib/admin/format";
+import { hasAdminPermission } from "@/lib/admin/roles";
+import {
+  confirmBillingPaymentAction,
+  deletePaymentAction,
+  markPaymentNotReceivedAction,
+} from "@/app/platform-admin/operations-actions";
 
 export const metadata: Metadata = { title: "Billing" };
 
@@ -29,11 +42,31 @@ export default async function PlatformAdminBillingPage({
 }) {
   const gate = await requireAdminPage("billing:read");
   if (!gate.allowed) return <AdminForbidden section="billing" />;
-  const filters = parseBillingFilters(await searchParams);
-  const [summary, payments] = await Promise.all([
+  const rawParams = await searchParams;
+  const filters = parseBillingFilters(rawParams);
+  const actor = gate.actor;
+  const canManageBilling = hasAdminPermission(actor.role, "billing:manage");
+  const stepUp = await hasRecentAdminStepUp(actor);
+  const [summary, payments, pending] = await Promise.all([
     getBillingSummary(),
     listBillingPayments(filters),
+    canManageBilling ? listPendingBillingPayments() : Promise.resolve([]),
   ]);
+  const op = firstParam(rawParams.op);
+  const error = firstParam(rawParams.error);
+  const successMessages: Record<string, string> = {
+    paymentConfirmed: "Payment marked as paid and applied.",
+    notReceived: "Payment cancelled as not received. The owner was texted to pay again.",
+    paymentDeleted: "Unpaid payment record deleted.",
+  };
+  const errorMessages: Record<string, string> = {
+    stepup: "Confirm your admin password to unlock payment changes.",
+    permission: "Your role does not have permission for that action.",
+    missing: "That record was not found.",
+    cannot: "Only a pending payment can be cancelled, and only unpaid records can be deleted.",
+    failed: "The action could not be completed. Try again.",
+  };
+  const flash = error ? errorMessages[error] : op ? successMessages[op] : null;
 
   return (
     <>
@@ -46,6 +79,88 @@ export default async function PlatformAdminBillingPage({
           </p>
         </div>
       </div>
+
+      {flash ? (
+        <p
+          className={`pa-message ${error ? "pa-message-error" : "pa-message-success"}`}
+          role={error ? "alert" : "status"}
+        >
+          {flash}
+        </p>
+      ) : null}
+
+      {canManageBilling ? (
+        <div className="pa-card">
+          <h2>Pending payments</h2>
+          <p className="pa-card-sub">
+            Mark paid applies the plan or SMS credits. Not received cancels the attempt and texts
+            the owner to pay again. Delete removes an unpaid record. These actions are audited.
+          </p>
+          {!stepUp ? (
+            <StepUpForm />
+          ) : pending.length ? (
+            <div className="pa-table-wrap">
+              <table className="pa-table">
+                <thead>
+                  <tr>
+                    <th>Shop</th>
+                    <th>What</th>
+                    <th>Amount</th>
+                    <th>Period</th>
+                    <th>Phone</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pending.map((payment) => (
+                    <tr key={payment.id}>
+                      <td>
+                        <Link href={`/platform-admin/businesses/${payment.business.id}`}>
+                          {payment.business.businessName}
+                        </Link>
+                      </td>
+                      <td>
+                        {payment.purpose === "SUBSCRIPTION"
+                          ? `${payment.plan ? planLabel(payment.plan) : "Plan"} subscription`
+                          : `${payment.credits ?? 0} SMS credits`}
+                      </td>
+                      <td>{formatTzs(payment.amountTzs)}</td>
+                      <td>{payment.cycle === "ANNUAL" ? "yearly" : "monthly"}</td>
+                      <td>{payment.payerPhoneMasked}</td>
+                      <td>{formatAdminDateTime(payment.createdAt)}</td>
+                      <td>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                          <form action={confirmBillingPaymentAction}>
+                            <input type="hidden" name="paymentId" value={payment.id} />
+                            <button type="submit" className="pa-btn pa-btn-secondary">
+                              Mark paid
+                            </button>
+                          </form>
+                          <form action={markPaymentNotReceivedAction}>
+                            <input type="hidden" name="paymentId" value={payment.id} />
+                            <button type="submit" className="pa-btn pa-btn-secondary">
+                              Not received
+                            </button>
+                          </form>
+                          <form action={deletePaymentAction}>
+                            <input type="hidden" name="paymentId" value={payment.id} />
+                            <button type="submit" className="pa-btn pa-btn-danger">
+                              Delete
+                            </button>
+                          </form>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="pa-muted">No pending payments.</p>
+          )}
+        </div>
+      ) : null}
 
       <div className="pa-grid pa-grid-4">
         <div className="pa-stat">

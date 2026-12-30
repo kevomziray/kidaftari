@@ -8,8 +8,9 @@ import {
   DeleteSavedViewForm,
   RevokeAdminSessionsForm,
   RevokeOwnSessionsForm,
+  StepUpForm,
 } from "@/components/platform-admin/admin-forms";
-import { requireAdminPage } from "@/lib/admin/auth";
+import { hasRecentAdminStepUp, requireAdminPage } from "@/lib/admin/auth";
 import {
   getAdminMfaStatus,
   listAdminAccounts,
@@ -55,6 +56,7 @@ export default async function PlatformAdminSettingsPage() {
   const canManageAdmins = hasAdminPermission(actor.role, "admins:manage");
   const canRevokeOwn = hasAdminPermission(actor.role, "settings:write");
   const canManageViews = hasAdminPermission(actor.role, "saved_views:write");
+  const stepUp = await hasRecentAdminStepUp(actor);
 
   const [sessions, views, accounts, mfaStatus] = await Promise.all([
     listOwnAdminSessions(actor.id),
@@ -70,7 +72,7 @@ export default async function PlatformAdminSettingsPage() {
           <h1>Admin settings</h1>
           <p>
             Settings owned by the admin subsystem only. Tenant settings, pricing, tax, compliance,
-            SMS/payment providers and core feature flags are not managed here.
+            SMS provider credentials and core feature flags are not managed here.
           </p>
         </div>
       </div>
@@ -152,6 +154,21 @@ export default async function PlatformAdminSettingsPage() {
             </div>
           ) : null}
         </div>
+      </div>
+
+      <div className="pa-card">
+        <h2>Unlock core changes</h2>
+        <p className="pa-card-sub">
+          Sensitive operations (plan and access changes, SMS credits, payment actions, catalogue,
+          email, payment gateway and referral reversals) require a recent password confirmation.
+        </p>
+        {stepUp ? (
+          <p className="pa-message pa-message-success" role="status">
+            Changes are unlocked for this session for 10 minutes.
+          </p>
+        ) : (
+          <StepUpForm />
+        )}
       </div>
 
       <div className="pa-card">
@@ -260,8 +277,10 @@ export default async function PlatformAdminSettingsPage() {
         <h2>Not managed here</h2>
         <ul className="pa-gaps">
           <li>Tenant settings, tenant roles, tenant sessions and tenant passwords.</li>
-          <li>Pricing, plans, tax, invoices, refunds, compliance and retention settings.</li>
-          <li>SMS/payment provider credentials, routing, feature flags and core content.</li>
+          <li>
+            Plan definitions/prices, tax, invoices, refunds, compliance and retention settings.
+          </li>
+          <li>SMS provider credentials, routing, feature flags and core content.</li>
           <li>Admin password recovery and self-registration are not implemented.</li>
         </ul>
       </div>

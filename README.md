@@ -122,8 +122,8 @@ first time a credit is spent after 30 days, so no scheduler is required for bill
 are sold in bundles of 100 or 500 at TZS 25 each.
 
 `/billing` (owner only) shows the plan, usage, wallet balance and payment history, and starts a plan
-change or top-up. `/admin/businesses` lets an administrator change a plan, grant credits and confirm
-pending payments.
+change or top-up. An administrator can change a plan, suspend access, grant SMS credits and review
+pending payments from `/platform-admin` (business page and Billing page).
 
 Payments run through AzamPay: set `AZAMPAY_CLIENT_ID`, `AZAMPAY_CLIENT_SECRET`, `AZAMPAY_ENV`
 (`sandbox` or `production`) and `AZAMPAY_CALLBACK_SECRET`, then point AzamPay's callback at
@@ -138,15 +138,21 @@ names, units and search aliases — **never prices**. A shop imports items from 
 Items page, then sets its own price; that price belongs to the business and is snapshotted onto each
 credit line when it is sold.
 
-Platform administrators are a separate identity from shop users, with their own table, session
-cookie and `/admin` area. Create the first one from the command line, which prompts for the password
-and stores only its bcrypt hash:
+Platform administrators are a separate identity from shop users, with their own `admin_*` tables,
+session cookie and `/platform-admin` area. MFA is mandatory before the console can be used.
+Create the first one from the command line; the password is read from the environment and only its
+bcrypt hash is stored:
 
 ```powershell
-pnpm admin:create --email admin@example.com
+$env:PLATFORM_ADMIN_PASSWORD = '<at least 12 characters>'
+pnpm platform-admin:create --email=admin@example.com --name="Platform Owner" --role=PLATFORM_OWNER
+Remove-Item Env:PLATFORM_ADMIN_PASSWORD
 ```
 
-Reset an existing admin's password with the same command (it offers to overwrite, or pass `--force`).
+After first sign-in the admin is enrolled in authenticator-app MFA and receives ten one-time
+recovery codes. The password can be changed in Admin settings. If the password and MFA are both
+lost, an operator with database access can reset both with `--reset --reset-mfa`. The legacy
+`/admin` area and its separate login have been removed.
 
 Seed or extend the starter catalogue (idempotent, skips existing names):
 
@@ -154,7 +160,7 @@ Seed or extend the starter catalogue (idempotent, skips existing names):
 pnpm catalog:seed
 ```
 
-Admins manage the catalogue at `/admin/catalogue`: add items in English and Swahili, choose a unit
+Admins manage the catalogue at `/platform-admin/catalogue`: add items in English and Swahili, choose a unit
 (`pcs`, `kg`, `g`, `litre`, `ml`, `bag`, `box`), set search aliases, and retire items that shops
 should no longer see. Retiring an item never changes a shop's existing items or credit history.
 

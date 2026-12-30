@@ -35,6 +35,11 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/crypto", () => ({
+  encryptSecret: (value: string) => `enc:${value}`,
+  decryptSecret: (value: string | null | undefined) =>
+    value?.startsWith("enc:") ? value.slice(4) : null,
+}));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (key: string) => (mocks.jar.has(key) ? { value: mocks.jar.get(key) } : undefined),
@@ -61,10 +66,14 @@ vi.mock("@/lib/prisma", () => ({
 
 import {
   ADMIN_CONSOLE_COOKIE,
+  ADMIN_STEP_UP_COOKIE,
+  clearAdminStepUpCookie,
   createAdminLoginChallenge,
   generateAndStoreAdminRecoveryCodes,
   getAdminActor,
   getAdminLoginChallenge,
+  grantAdminStepUp,
+  hasRecentAdminStepUp,
   hashAdminToken,
   isAdminLoginRateLimited,
   isAdminMfaRateLimited,
@@ -313,5 +322,38 @@ describe("enforced MFA", () => {
     await expect(requireAdminPage("businesses:read")).rejects.toThrow(
       "REDIRECT:/platform-admin/mfa",
     );
+  });
+});
+
+describe("admin step-up window", () => {
+  const actor = {
+    id: "admin-1",
+    email: "owner@example.test",
+    name: "Owner",
+    role: "PLATFORM_OWNER",
+    sessionId: "session-1",
+    timezone: "Africa/Dar_es_Salaam",
+    mfaEnabled: true,
+  };
+
+  it("issues a session-bound step-up cookie and clears it on sign-out", async () => {
+    await grantAdminStepUp(actor);
+    const [name, value, options] = mocks.cookieSet.mock.calls[0];
+    expect(name).toBe(ADMIN_STEP_UP_COOKIE);
+    expect(value).toMatch(/^enc:/);
+    expect(options).toEqual(
+      expect.objectContaining({ httpOnly: true, sameSite: "lax", path: "/" }),
+    );
+
+    mocks.jar.set(ADMIN_STEP_UP_COOKIE, value);
+    expect(await hasRecentAdminStepUp(actor)).toBe(true);
+    expect(await hasRecentAdminStepUp({ ...actor, sessionId: "other-session" })).toBe(false);
+    expect(await hasRecentAdminStepUp({ ...actor, sessionId: "session-1" })).toBe(true);
+
+    mocks.jar.delete(ADMIN_STEP_UP_COOKIE);
+    expect(await hasRecentAdminStepUp(actor)).toBe(false);
+
+    await clearAdminStepUpCookie();
+    expect(mocks.cookieDelete).toHaveBeenCalledWith(ADMIN_STEP_UP_COOKIE);
   });
 });

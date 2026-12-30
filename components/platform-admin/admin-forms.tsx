@@ -12,6 +12,7 @@ import {
   revokeOtherOwnSessionsAction,
   saveDirectoryViewAction,
   setAdminActiveAction,
+  unlockAdminChangesAction,
 } from "@/app/platform-admin/actions";
 import { ADMIN_ROLE_IDS, ADMIN_ROLE_LABELS } from "@/lib/admin/roles";
 import type { ActionState } from "@/lib/validation";
@@ -290,6 +291,29 @@ export function ChangePasswordForm() {
       </label>
       <button type="submit" className="pa-btn pa-btn-primary">
         Change password
+      </button>
+    </form>
+  );
+}
+
+/** Confirms the admin password for the 10-minute change window. */
+export function StepUpForm() {
+  const [state, action] = useActionState(unlockAdminChangesAction, initial);
+  return (
+    <form action={action} className="pa-form">
+      <Feedback state={state} />
+      <label className="pa-field">
+        <span>Confirm your admin password to unlock changes for 10 minutes</span>
+        <input
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          maxLength={200}
+          required
+        />
+      </label>
+      <button type="submit" className="pa-btn pa-btn-primary">
+        Unlock changes
       </button>
     </form>
   );

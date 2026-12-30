@@ -4,27 +4,38 @@ import { notFound } from "next/navigation";
 import { AdminForbidden } from "@/components/platform-admin/admin-forbidden";
 import {
   NoteForm,
+  StepUpForm,
   SupportRequestForm,
   SupportReviewForm,
 } from "@/components/platform-admin/admin-forms";
-import { requireAdminPage } from "@/lib/admin/auth";
+import { hasRecentAdminStepUp, requireAdminPage } from "@/lib/admin/auth";
 import {
+  firstParam,
   getBusinessAuditLog,
   getBusinessDetail,
   listBusinessNotes,
   listSupportRequests,
 } from "@/lib/admin/data";
+import { listBusinessStaff } from "@/lib/admin/operations-data";
 import { formatAdminDate, formatAdminDateTime, planLabel, statusTone } from "@/lib/admin/format";
 import { hasAdminPermission } from "@/lib/admin/roles";
+import {
+  addSmsCreditsAction,
+  setBusinessAccessAction,
+  setBusinessPlanAction,
+} from "@/app/platform-admin/operations-actions";
 
 export const metadata: Metadata = { title: "Business" };
 
 export default async function PlatformAdminBusinessPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ businessId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { businessId } = await params;
+  const query = await searchParams;
   const gate = await requireAdminPage("businesses:read");
   if (!gate.allowed) return <AdminForbidden section="this business" />;
 
@@ -37,14 +48,36 @@ export default async function PlatformAdminBusinessPage({
   const canWriteSupport = hasAdminPermission(actor.role, "support:write");
   const canApproveSupport = hasAdminPermission(actor.role, "support:approve");
   const canReadAudit = hasAdminPermission(actor.role, "audit:read");
+  const canManageBusiness = hasAdminPermission(actor.role, "businesses:manage");
+  const canManageSms = hasAdminPermission(actor.role, "sms:manage");
+  const stepUp = await hasRecentAdminStepUp(actor);
 
-  const [notes, support, audit] = await Promise.all([
+  const [notes, support, audit, staff] = await Promise.all([
     canReadSupport ? listBusinessNotes(businessId) : Promise.resolve([]),
     canReadSupport
       ? listSupportRequests({ businessId, page: 1 })
       : Promise.resolve({ rows: [], total: 0, page: 1, totalPages: 1 }),
     canReadAudit ? getBusinessAuditLog(businessId) : Promise.resolve([]),
+    listBusinessStaff(businessId),
   ]);
+
+  const op = firstParam(query.op);
+  const error = firstParam(query.error);
+  const successMessages: Record<string, string> = {
+    planUpdated: "Plan updated.",
+    creditsAdded: "SMS credits added.",
+    suspended: "Business suspended; all tenant sessions were signed out.",
+    restored: "Business access restored.",
+  };
+  const errorMessages: Record<string, string> = {
+    stepup: "Confirm your admin password below to unlock changes before trying again.",
+    permission: "Your role does not have permission for that action.",
+    plan: "Unknown plan.",
+    credits: "Enter a whole number of credits between 1 and 10,000.",
+    missing: "That record was not found.",
+    failed: "The action could not be completed. Try again.",
+  };
+  const flash = error ? errorMessages[error] : op ? successMessages[op] : null;
 
   return (
     <>
@@ -55,14 +88,120 @@ export default async function PlatformAdminBusinessPage({
           </p>
           <h1>{business.businessName}</h1>
           <p>
-            Safe metadata and aggregate usage. This console is read-only for core data: it cannot
-            suspend the business, change its plan, grant SMS credits, issue refunds, revoke tenant
-            devices or transfer ownership because no approved core command is exposed to it.
+            Safe metadata, aggregate usage, and operational controls. Changes are audited. Customer
+            records, debts, payment histories and SMS bodies remain hidden from this page.
           </p>
         </div>
         <span className={`pa-badge pa-badge-${business.active ? "good" : "bad"}`}>
           {business.active ? "active" : "inactive"}
         </span>
+      </div>
+
+      {flash ? (
+        <p
+          className={`pa-message ${error ? "pa-message-error" : "pa-message-success"}`}
+          role={error ? "alert" : "status"}
+        >
+          {flash}
+        </p>
+      ) : null}
+
+      {canManageBusiness || canManageSms ? (
+        <div className="pa-card">
+          <h2>Manage business</h2>
+          <p className="pa-card-sub">
+            Plan, access and SMS credit changes are sensitive. Confirm your password to unlock
+            changes for 10 minutes. Every change is written to the admin audit log.
+          </p>
+          {!stepUp ? (
+            <StepUpForm />
+          ) : (
+            <div className="pa-grid" style={{ gap: 12 }}>
+              {canManageBusiness ? (
+                <>
+                  <form action={setBusinessPlanAction} className="pa-form-inline">
+                    <input type="hidden" name="businessId" value={business.id} />
+                    <label className="pa-field">
+                      <span>Plan</span>
+                      <select name="plan" defaultValue={business.plan}>
+                        {["FREE", "STARTER", "PRO", "ENTERPRISE"].map((plan) => (
+                          <option value={plan} key={plan}>
+                            {planLabel(plan)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button type="submit" className="pa-btn pa-btn-secondary">
+                      Set plan
+                    </button>
+                  </form>
+                  <form action={setBusinessAccessAction}>
+                    <input type="hidden" name="businessId" value={business.id} />
+                    <input type="hidden" name="active" value={business.active ? "false" : "true"} />
+                    <button
+                      type="submit"
+                      className={
+                        business.active ? "pa-btn pa-btn-danger" : "pa-btn pa-btn-secondary"
+                      }
+                    >
+                      {business.active ? "Suspend access (signs out all users)" : "Restore access"}
+                    </button>
+                  </form>
+                </>
+              ) : null}
+              {canManageSms ? (
+                <form action={addSmsCreditsAction} className="pa-form-inline">
+                  <input type="hidden" name="businessId" value={business.id} />
+                  <label className="pa-field">
+                    <span>SMS credits to add</span>
+                    <input type="number" name="credits" min={1} max={10000} required />
+                  </label>
+                  <button type="submit" className="pa-btn pa-btn-secondary">
+                    Add credits
+                  </button>
+                </form>
+              ) : null}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      <div className="pa-card">
+        <h2>Users on this business</h2>
+        <p className="pa-card-sub">
+          Owner and staff contact records, for support. No tenant customer or debt data is shown.
+        </p>
+        <div className="pa-table-wrap">
+          <table className="pa-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Phone</th>
+                <th>Email</th>
+                <th>Status</th>
+                <th>Last sign-in</th>
+              </tr>
+            </thead>
+            <tbody>
+              {staff.map((member) => (
+                <tr key={member.id}>
+                  <td>{member.name}</td>
+                  <td>{member.role}</td>
+                  <td>{member.phone ?? "—"}</td>
+                  <td>{member.email ?? "—"}</td>
+                  <td>
+                    <span className={`pa-badge pa-badge-${member.active ? "good" : "bad"}`}>
+                      {member.active ? "active" : "inactive"}
+                    </span>
+                  </td>
+                  <td>{formatAdminDateTime(member.lastLoginAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!staff.length ? <p className="pa-muted">No users recorded.</p> : null}
       </div>
 
       <div className="pa-grid pa-grid-2">

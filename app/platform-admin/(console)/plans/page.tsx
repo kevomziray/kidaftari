@@ -18,8 +18,9 @@ export default async function PlatformAdminPlansPage() {
         <div>
           <h1>Plans &amp; subscriptions</h1>
           <p>
-            Read-only catalog and current business subscriptions. Plan definitions, prices, limits,
-            SMS allowances and billing terms are not editable here.
+            Current plan catalog and business subscriptions. Plan definitions, prices, limits, SMS
+            allowances and billing terms are not editable here. Assign a plan from a business page
+            with password step-up.
           </p>
         </div>
       </div>
@@ -90,11 +91,12 @@ export default async function PlatformAdminPlansPage() {
       </div>
 
       <div className="pa-card">
-        <h2>Read-only until a subscription command exists</h2>
+        <h2>Subscription controls</h2>
         <ul className="pa-gaps">
           <li>
-            Plan assignment, upgrades, downgrades, renewals, grace periods and entitlement changes
-            are not available in this console.
+            Plan assignment (Free, Starter, Pro, Enterprise) is available from each business page,
+            with step-up and an audit event. Renewals, grace periods and other entitlement changes
+            are not editable here.
           </li>
           <li>
             Upgrade/downgrade history is not a queryable core event stream, so it cannot be shown

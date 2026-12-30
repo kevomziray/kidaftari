@@ -48,6 +48,14 @@ export function maskPhone(value: string | null | undefined): string {
   return `•••• ${digits.slice(-4)}`;
 }
 
+/** Masks the local part of an email while keeping the domain for troubleshooting. */
+export function maskEmail(value: string | null | undefined): string {
+  if (!value) return "—";
+  const [local, domain] = value.split("@");
+  if (!local || !domain) return "•••";
+  return `${local.slice(0, 1)}•••@${domain}`;
+}
+
 export function shortReference(value: string | null | undefined): string {
   if (!value) return "—";
   if (value.length <= 14) return value;

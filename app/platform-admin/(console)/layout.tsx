@@ -50,8 +50,7 @@ export default async function PlatformAdminConsoleLayout({
       <div className="pa-main">
         <div className="pa-topbar">
           <div>
-            <strong>Read-only oversight</strong> · core tenant data cannot be changed from this
-            console
+            <strong>Platform operations</strong> · sensitive changes require password confirmation
           </div>
           <div>Times shown in Africa/Dar_es_Salaam (EAT)</div>
         </div>
